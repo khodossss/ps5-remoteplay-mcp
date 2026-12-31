@@ -44,7 +44,7 @@ async def hw_client(hw_daemon):
     deadline = time.monotonic() + 40
     while True:
         try:
-            if (await client.status())["session_up"]:
+            if (await client.resume())["ready"]:
                 break
         except Exception:
             pass

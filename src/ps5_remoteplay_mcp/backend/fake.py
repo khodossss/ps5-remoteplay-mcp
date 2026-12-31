@@ -41,12 +41,15 @@ class FakeBackend:
         self.index = 0
         self.frame_id = 1
         self.connected = False
+        self.connects = 0  # sessions opened so far
+        self.ended_by_console = False
         self.awake = True
         self.pressed: set[Button] = set()
         self.sticks: dict[Side, tuple[float, float]] = {Side.LEFT: (0.0, 0.0), Side.RIGHT: (0.0, 0.0)}
         self.triggers: dict[Side, float] = {Side.LEFT: 0.0, Side.RIGHT: 0.0}
         self.log: list[tuple[float, str, object]] = []
         self.fail_next: Exception | None = None  # injected failure for tests
+        self.neutral_repeats = 0
         self.stall_s = 0.0  # >0: session up but the newest frame is this old, like a frozen stream
 
     def _record(self, op: str, arg: object) -> None:
@@ -56,9 +59,15 @@ class FakeBackend:
         self.log.append((time.monotonic(), op, arg))
 
     async def connect(self) -> None:
+        self.ended_by_console = False
         if not self.awake:
             raise ConsoleError("console is in standby")
         self.connected = True
+        self.connects += 1
+
+    def take_over(self) -> None:
+        """The user picks up the PS5's own controller: the console ends the session."""
+        self.connected, self.ended_by_console = False, True
 
     async def disconnect(self) -> None:
         self.connected = False
@@ -70,10 +79,12 @@ class FakeBackend:
             fps=30.0 if self.connected else 0.0,
             last_frame_ts=self._frame_ts() if self.connected else None,
             firmware="fake",
+            ended_by_console=self.ended_by_console,
         )
 
     def latest_frame(self) -> Frame | None:
-        if not self.connected:
+        # like the real one, which keeps the last picture after the console has ended the session
+        if not self.connected and not self.ended_by_console:
             return None
         return Frame(self._frames[self.index], self.frame_id, self._frame_ts())
 
@@ -103,6 +114,10 @@ class FakeBackend:
         self.pressed = set()
         self.sticks = {Side.LEFT: (0.0, 0.0), Side.RIGHT: (0.0, 0.0)}
         self.triggers = {Side.LEFT: 0.0, Side.RIGHT: 0.0}
+
+    async def repeat_neutral(self) -> None:
+        assert self.idle, "repeating neutral would release something that is held"
+        self.neutral_repeats += 1
 
     async def wake(self) -> None:
         self.awake = True

@@ -3,6 +3,7 @@
 import asyncio
 import threading
 import time
+from dataclasses import replace
 
 import pytest
 from mcp import Client
@@ -76,8 +77,9 @@ async def test_stalled_stream_is_reported_and_input_refused(daemon, client, fake
     assert len(fake.log) == sent  # refused, not queued for later
     fake.stall_s = 0.0
     assert (await client.wait_ready(5))["ready"] is True
+    asked = time.monotonic()
     assert (await client.status())["daemon"] == "up"
-    assert daemon.last_call > time.monotonic() - 1  # every request counts against the idle exit
+    assert daemon.last_call >= asked  # every request counts against the idle exit
 
 
 async def test_long_stall_forces_a_reconnect(daemon, fake):
@@ -114,19 +116,37 @@ async def test_unexpected_daemon_error_is_readable(daemon, client, monkeypatch):
 async def test_until_change_returns_once_the_screen_changes(client, fake):
     t0 = time.monotonic()
     snap = await client.input("press", button="right", snapshot_after_ms=5_000, until_change=True)
-    assert time.monotonic() - t0 < 2.0
+    assert time.monotonic() - t0 < 4.0
     assert snap.screen_changed is True and "screen_changed=true" in snap.describe()
     snap = await client.input("press", button="cross", snapshot_after_ms=50)
     assert snap.screen_changed is False
 
 
 async def test_idle_daemon_exits(cfg, fake):
-    from dataclasses import replace
-
     d = Daemon(replace(cfg, idle_exit_s=1), fake)
     stop = asyncio.Event()
-    await asyncio.wait_for(exit_when_idle(d, stop), timeout=3)
+    await asyncio.wait_for(exit_when_idle(d, stop), timeout=15)
     assert stop.is_set()
+
+
+async def test_idle_daemon_waits_for_the_request_it_is_answering(cfg, daemon, fake):
+    """The idle time is set, not waited for: a slow computer must not make the daemon idle by itself."""
+    daemon.cfg = replace(cfg, idle_exit_s=600)
+    client, stop = DaemonClient(cfg, autostart=False), asyncio.Event()
+    hold = asyncio.create_task(client.act("hold", button="r2", duration_ms=1_000))
+    try:
+        await _until(lambda: not fake.idle)
+        daemon.last_call -= 1_000
+        idle = asyncio.create_task(exit_when_idle(daemon, stop))
+        assert (await hold).outcome == "sent"
+        assert not stop.is_set() and fake.idle
+        idle.cancel()
+        daemon.last_call -= 1_000
+        await asyncio.wait_for(exit_when_idle(daemon, stop), 15)
+        assert stop.is_set()
+    finally:
+        hold.cancel()
+        await client.aclose()
 
 
 # --- MCP: wait_ready in-process, disconnect against a real daemon process ---

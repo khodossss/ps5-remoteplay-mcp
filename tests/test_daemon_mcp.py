@@ -4,6 +4,7 @@ import asyncio
 import base64
 import contextlib
 import io
+from dataclasses import replace
 
 import pytest
 from mcp import Client
@@ -13,6 +14,13 @@ from PIL import Image
 from ps5_remoteplay_mcp.backend import ConsoleState
 from ps5_remoteplay_mcp.client import DaemonClient, DaemonError
 from ps5_remoteplay_mcp.mcp_server import build_server
+
+from .conftest import wait_until
+
+
+@pytest.fixture
+def cfg(cfg):
+    return replace(cfg, max_hold_ms=10_000)
 
 
 @pytest.fixture
@@ -42,17 +50,15 @@ async def test_bad_request_is_reported(client):
 
 
 async def test_client_disconnect_mid_hold_releases(cfg, client, fake):
-    task = asyncio.create_task(client.input("hold", button="l1", duration_ms=1_500))
-    await asyncio.sleep(0.2)
-    assert fake.pressed
+    task = asyncio.create_task(client.input("hold", button="l1", duration_ms=9_000))
+    await wait_until(lambda: bool(fake.pressed))
     task.cancel()  # client goes away; aiohttp cancels the handler
-    await asyncio.sleep(0.3)
-    assert fake.idle
+    await wait_until(lambda: fake.idle, 5)  # long before the hold would end by itself
 
 
 async def test_daemon_stop_mid_hold_releases(daemon, client, fake):
-    task = asyncio.create_task(client.input("hold", button="r1", duration_ms=1_500))
-    await asyncio.sleep(0.2)
+    task = asyncio.create_task(client.input("hold", button="r1", duration_ms=9_000))
+    await wait_until(lambda: bool(fake.pressed))
     await daemon.stop()
     assert fake.idle
     task.cancel()
@@ -63,13 +69,11 @@ async def test_standby_then_wake(client, daemon, fake):
     assert fake.awake is False
     await asyncio.sleep(0.05)
     assert (await fake.status()).console is ConsoleState.STANDBY
-    with pytest.raises(DaemonError, match="no frame"):
+    with pytest.raises(DaemonError, match="no Remote Play session"):
         await client.snapshot()
     await client.wake()
-    for _ in range(100):
-        if fake.connected:
-            break
-        await asyncio.sleep(0.02)
+    assert fake.awake and not fake.connected
+    assert (await client.resume())["ready"] is True
     assert (await client.snapshot()).jpeg
 
 
@@ -83,6 +87,7 @@ async def test_black_frame_warning(client, fake):
 
 # --- MCP contract --------------------------------------------------------
 TOOLS = {
+    "connect",
     "status",
     "snapshot",
     "press",
@@ -90,8 +95,11 @@ TOOLS = {
     "stick",
     "trigger",
     "sequence",
+    "combo",
+    "checked_sequence",
     "release_all",
     "wait_ready",
+    "wait_stable",
     "disconnect",
     "wake",
     "standby",
@@ -140,11 +148,16 @@ async def _test_mcp_lists_all_tools(mcp_client):
     assert hints == {
         "status": read,
         "wait_ready": read,
+        "wait_stable": read,
         "snapshot": read,
-        **dict.fromkeys(["press", "hold", "stick", "trigger", "sequence"], (None, True, False, True)),
+        **dict.fromkeys(
+            ["press", "hold", "stick", "trigger", "sequence", "combo", "checked_sequence"],
+            (None, True, False, True),
+        ),
         **dict.fromkeys(["release_all", "viewer", "wake"], (None, False, True, False)),
         **dict.fromkeys(["disconnect", "standby"], (None, True, True, False)),
         "setup": (None, False, False, True),
+        "connect": (False, False, False, False),
     }
 
 
@@ -191,7 +204,7 @@ async def test_mcp_tool_error_is_reported(cfg, daemon):
 
 
 async def _test_mcp_tool_error_is_reported(mcp_client):
-    result = await mcp_client.call_tool("hold", {"button": "cross", "duration_ms": 9_000})
+    result = await mcp_client.call_tool("hold", {"button": "cross", "duration_ms": 60_000})
     assert result.is_error and "duration_ms" in _text(result)
 
 

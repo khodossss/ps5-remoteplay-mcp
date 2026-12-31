@@ -15,17 +15,21 @@ import warnings
 import httpx
 from PIL import Image
 
+from .access import api_url, request_headers
 from .config import Config
 
 POLL_MS = 8  # wait before asking again when no new frame was decoded
 
 
-def spawn_viewer() -> subprocess.Popen:
+def spawn_viewer(cfg: Config) -> subprocess.Popen:
     """Open the window next to the daemon; its output goes where the daemon's goes."""
     # the daemon has no console on Windows: without CREATE_NO_WINDOW the child would pop one up
     flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
     return subprocess.Popen(
-        [sys.executable, "-m", "ps5_remoteplay_mcp", "view"], stdin=subprocess.DEVNULL, creationflags=flags
+        [sys.executable, "-P", "-m", "ps5_remoteplay_mcp", "view"],
+        stdin=subprocess.DEVNULL,
+        creationflags=flags,
+        env=cfg.child_env(),
     )
 
 
@@ -50,7 +54,9 @@ def run(cfg: Config) -> None:
     texture, size, frame_id = None, (0, 0), 0
     event = sdl2.SDL_Event()
     try:
-        with httpx.Client(base_url=cfg.daemon_url, timeout=5.0) as http:
+        with httpx.Client(
+            base_url=api_url(cfg), headers=request_headers(cfg), timeout=5.0, trust_env=False
+        ) as http:
             while True:
                 dirty = False
                 while sdl2.SDL_PollEvent(ctypes.byref(event)):
@@ -63,6 +69,8 @@ def run(cfg: Config) -> None:
                     response = http.get("/frame", params={"after": frame_id})
                 except httpx.TransportError:
                     return  # the daemon stopped: nothing left to show
+                if response.status_code >= 400:
+                    sys.exit(f"error: the daemon refused: {response.text[:300]}")
                 if response.status_code == 200:
                     frame_id = int(response.headers["x-frame-id"])
                     img = Image.open(io.BytesIO(response.content)).convert("RGB")

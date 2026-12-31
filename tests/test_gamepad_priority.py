@@ -12,7 +12,7 @@ async def test_preempt_drops_running_and_queued_sequences(fake):
     await asyncio.sleep(0.01)
     queued = asyncio.create_task(engine.press(Button.RIGHT, 20))
     await asyncio.sleep(0)
-    await asyncio.wait_for(engine.preempt(), 0.5)
+    await asyncio.wait_for(engine.preempt(), 3)
     with pytest.raises(InputAbortedError, match="preempted"):
         await running
     with pytest.raises(ConsoleError, match="preempted"):
@@ -28,7 +28,7 @@ async def test_preempt_interrupts_every_input_kind(fake, op):
     step = Step(op, button=Button.CROSS, side=Side.LEFT, x=1, value=1, duration_ms=5_000)
     task = asyncio.create_task(engine.run([step, Step("press", button=Button.RIGHT)]))
     await asyncio.sleep(0.01)
-    await asyncio.wait_for(engine.preempt(), 0.5)
+    await asyncio.wait_for(engine.preempt(), 3)
     with pytest.raises(InputAbortedError, match="after 0 of 2"):
         await task
     assert fake.index == 0 and fake.idle

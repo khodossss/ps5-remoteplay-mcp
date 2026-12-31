@@ -9,6 +9,7 @@ import time
 from typing import TYPE_CHECKING
 
 from .backend import ConsoleError, Side
+from .engine import InputStoppedError
 from .gamepad import IDLE, PadState
 
 if TYPE_CHECKING:
@@ -38,7 +39,10 @@ class PadBridge:
 
     def require_agent(self) -> None:
         if self.active:
-            raise ConsoleError("input not sent: the user is controlling the PS5 with the computer gamepad")
+            raise InputStoppedError(
+                "input not sent: the user is controlling the PS5 with the computer gamepad. Wait until they "
+                "are done; do not call release_all to get control"
+            )
 
     def start(self) -> None:
         self._task = asyncio.create_task(self._run())
@@ -65,7 +69,7 @@ class PadBridge:
     async def reset(self) -> None:
         owned_input = self._reserved or not self._applied.idle
         self._generation += 1
-        self._rearm = not self._latest.idle
+        self._rearm = self._rearm or not self._latest.idle  # a second reset must not forget the first
         self._latest = self._applied = IDLE
         self._reserved = False
         self._until = 0.0
@@ -74,7 +78,7 @@ class PadBridge:
         if owned_input:
             await self.daemon.engine.preempt()
             async with self.daemon.engine.manual():
-                await self.daemon.engine.release_all()
+                await self.daemon.engine.release_all(repeat=True)
         else:
             await self.daemon.engine.release_all()
 

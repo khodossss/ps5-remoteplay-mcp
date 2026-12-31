@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from ps5_remoteplay_mcp import console
+from ps5_remoteplay_mcp import console, risks
 from ps5_remoteplay_mcp.backend import ConsoleError, ConsoleState
 from ps5_remoteplay_mcp.config import Config, default_config_dir
 from ps5_remoteplay_mcp.daemon import Daemon
@@ -51,6 +51,7 @@ def test_no_console_found(cfg, monkeypatch):
 
 
 def test_redirect_url_is_validated(cfg):
+    risks.accept(cfg)
     with pytest.raises(ConsoleError, match="code="):
         console.add_user_from_redirect(cfg, "https://example.com/?code=1")
     with pytest.raises(ConsoleError, match="code="):
@@ -59,6 +60,7 @@ def test_redirect_url_is_validated(cfg):
 
 @pytest.mark.parametrize("pin", ["1234", "abcdefgh", "123456789"])
 def test_pin_is_validated(cfg, pin):
+    risks.accept(cfg)
     with pytest.raises(ConsoleError, match="8 digits"):
         console.link(cfg, "127.0.0.1", "user", pin)
 

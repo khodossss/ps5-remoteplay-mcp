@@ -1,267 +1,228 @@
-# PS5 Remote Play MCP
+<!-- mcp-name: io.github.khodossss/ps5-remoteplay-mcp -->
 
-**Hand your PS5 controller to an AI agent.** Claude Code, Codex or any MCP client sees the screen of a stock PlayStation 5 and presses its buttons, over Sony's official Remote Play on your home network. No jailbreak, no capture card, one command to add it to your agent.
+<h1 align="center"><picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme:dark)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/banner-dark.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/banner-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/banner-animated-dark.svg">
+  <img src="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/banner-animated-light.svg" width="100%" alt="PS5 Remote Play MCP, unofficial. Give your AI agent a controller">
+</picture></h1>
 
-> "Find ferrari 296 monza setup, apply it for current setup and explain each change"
->
-> "I'm struggling in the slow corners: the rear steps out on exit."
+<p align="center"><a href="https://pypi.org/project/ps5-remoteplay-mcp/"><img src="https://img.shields.io/pypi/v/ps5-remoteplay-mcp?color=3F7300" alt="pypi: v0.3.0"></a>
+<a href="#what-has-been-tested"><img src="https://img.shields.io/badge/tested_on-Windows_11-3F7300" alt="tested on: Windows 11"></a>
+<a href="#risks-and-limits"><img src="https://img.shields.io/badge/status-Unofficial-555555" alt="status: Unofficial"></a>
+<a href="https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-555555" alt="license: GPL-3.0"></a></p>
 
-![Claude Code sets up a Ferrari 296 GT3 for Monza in Assetto Corsa Competizione](docs/demo/acc-car-setup.gif)
+**Your AI agent takes the menus. You keep the fun part.**
 
-*Left: the chat with Claude Code. Right: the PS5 screen the agent is looking at, in Assetto Corsa Competizione. Recorded on a real PS5, sped up 10×.*
+PS5 Remote Play MCP lets Claude Code, Codex or another MCP client see your PS5 screen and press its buttons, over your home network. It works with a stock PS5: no jailbreak, no capture card.
 
-The agent searches the web for a Monza setup. The site it picks is behind a bot check, so it says so and takes a reference setup from its knowledge file instead, naming that source. It enters the values in the game's setup menu (traction control, anti-roll bars, rear wing) and saves them as a new setup. Then it fixes the oversteer out of the chicanes: one more step of traction control, a softer rear anti-roll bar and a little more rear toe-in, each change with the rule behind it.
+<p align="center"><a href="#quick-start">Quick start</a> · <a href="#what-you-can-ask">What you can ask</a> · <a href="#what-has-been-tested">What is tested</a> · <a href="#risks-and-limits">Risks</a> · <a href="https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md">Reference</a></p>
 
-Each step is the same loop: take a screenshot, decide, press buttons, take another screenshot to check what happened.
+## Demo
 
-## What else you can ask
+<p align="center"><a href="https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/demo.md"><picture>
+  <source media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/demo-narrow-cover.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/demo-wide-cover.png">
+  <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/demo-narrow.gif">
+  <img src="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/demo-wide.gif" width="100%" alt="An agent sets up a car in a racing game. It presses right, but traction control stays at 5. It looks closer: the whole panel is selected, not the row. It presses confirm, then right, and the value is 6. After four changes it saves a new setup, in 2 minutes 33 seconds.">
+</picture></a></p>
 
-The same loop works wherever the game waits for you. Some ideas:
+<p align="center"><b><a href="https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/demo.md">▶ See the full demo</a></b><br><sub>Redrawn from a recording on a real PS5, sped up. <a href="https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/demo.md#what-we-prepared">What we prepared</a></sub></p>
 
-- **Team and season management.** *"Run a fantasy draft in NBA 2K27 and build a defense-first team."* The agent would read player cards and explain each pick; trades, lineups and rotations are the same kind of menu work.
-- **Turn-based battles.** *"Win this fight in Vampire Crawlers and tell me your plan before each move."* Also card games like Balatro and turn-based RPGs: the agent reads enemies and cards and picks a move.
-- **Story choices.** *"Play Baldur's Gate 3 as a pacifist."* The agent reads the dialogue and picks the matching line.
-- **Builds and tuning.** Spend level-ups for a strength build in Elden Ring, compare two items in Diablo IV, tune a car in Gran Turismo 7.
-- **Photo mode.** *"Take a nice shot in Astro Bot: low angle, shallow focus."* Moving the camera needs the sticks, which are not yet verified inside a game.
-- **Apps.** *"Help me pick a movie on Netflix for tonight: something like Interstellar, under two hours."* Some video apps hide their picture from Remote Play; the agent then sees a black screen and says so.
-- **Console chores.** *"Is the download finished? How much space is left?"*, *"Which Astro Bot trophies are left?"*, *"Limit my kid's playtime to two hours a day."*
-- **Accessibility.** The agent describes what is on the screen and moves through menus on request, for players who cannot see the screen well.
-- **Testing for game developers.** *"Go through every settings screen and save a screenshot of each"*, or check a translation for cut-off text on a retail console.
+You ask for a car setup. The agent reads the screen and presses a button. The value does not move, so it looks closer, finds out why and tries again. Four changes later it saves the setup under a new name and explains each one.
 
-### Good at, not good at
+## What you can ask
 
-- **Good at:** menus and settings, launching games and apps, turn-based and slow-paced games, team and car management, and "what's on the screen right now?"
-- **Not good at:** real-time action. One *screenshot → model → button* round trip takes seconds, so shooting, driving a lap or dodging is out of reach.
+Good tasks wait for you, in the menus or in a single-player game: settings, car setups, turn-based battles, dialogue choices.
+
+> What is on my PS5 screen? Suggest three things you could help me with here.
+
+> Open Settings, tell me the system software version, then go back to the home screen.
+
+> Find a setup for this car and this track, apply it and explain each change.
+
+**Not for action games.** Every move is a screenshot, a decision and a press, and that takes seconds. Only the car setup above has been recorded from start to finish; in other games we tried single actions only.
 
 ## How it works
 
-```
-Claude Code ──stdio──▶ ps5-remoteplay-mcp ──HTTP (127.0.0.1)──▶ daemon ──Remote Play (LAN)──▶ PS5
-```
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme:dark)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/loop-narrow-dark.svg">
+  <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/loop-narrow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/loop-wide-dark.svg">
+  <img src="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/loop-wide-light.svg" width="100%" alt="Four steps in a loop: look at a screenshot, choose a button, press it, look at a new screenshot to check. Then again until the task is done.">
+</picture>
 
-A long-lived **daemon** owns the single Remote Play session. The thin **MCP server** is started and restarted by your agent and talks to the daemon. Connecting to the console takes a few seconds, so the daemon survives agent restarts and keeps the session warm. It starts automatically on the first tool call.
+- **It checks its own work.** A press can get lost or land in the wrong place. After an input the agent can look at the screen again, and `checked_sequence` stops at the first step without the expected effect.
+- **It says what it knows.** Every input answers `sent`, `not_sent`, `cancelled` or `unknown`. `sent` does not mean that the game reacted.
+- **You come first.** Touch a gamepad connected to the computer, and the agent's inputs are refused until you put it down. Pick up the PS5's own controller, and the console ends the agent's session. The server does not reconnect by itself: every later session needs your permission. In Claude Code and the Codex CLI you can answer in the chat; otherwise you type a command in a terminal, and an agent that can use your terminal could type it too. If the connection drops or `release_all` runs while you hold a button or a stick, let go and press again to take over: [why](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md#more-limits).
+- **It can only watch, if you want.** In [read-only mode](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md#read-only-mode) the agent sees the screen and has no buttons.
+
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme:dark)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/architecture-narrow-dark.svg">
+  <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/architecture-narrow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/architecture-wide-dark.svg">
+  <img src="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/architecture-wide-light.svg" width="100%" alt="Your computer runs the agent, the MCP server and the daemon. The daemon talks to the PS5 over Remote Play on your home network. When the client closes, the daemon keeps running, releases what the agent held, and exits after 10 minutes without requests.">
+</picture>
 
 ## Quick start
 
-You need a PS5 on the same network as your computer (Ethernet or Wi-Fi) and [uv](https://docs.astral.sh/uv/).
-Tested on Windows 11; macOS and Linux are expected to work but untested.
+You need a PS5 and a Windows 11 computer on the same network, a PSN account, access to the TV for a one-time PIN, and [uv](https://docs.astral.sh/uv/getting-started/installation/). macOS and Linux have not been tested.
 
-**0. Install uv** (once; skip if `uv --version` works), then open a new terminal:
+[Read the usage guidelines and risks](#risks-and-limits) before connecting.
 
-```
-# Windows (PowerShell)
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-# macOS / Linux
-curl -LsSf https://astral.sh/uv/install.sh | sh
+**1. Download the server.** Do this once in a terminal, before you add it to a client. It downloads about 70 MB and does not contact the console:
+
+```sh
+uvx ps5-remoteplay-mcp check
 ```
 
-**1. On the PS5:** Settings → System → Remote Play → **Enable Remote Play**.
+**2. Add it to your client.**
 
-**2. Add the server to Claude Code** — one command, no IP address needed:
+Claude Code:
 
-```
+```sh
 claude mcp add --transport stdio --scope user ps5 -- uvx ps5-remoteplay-mcp
 ```
 
-No `claude` command in your terminal (you use Claude Code only inside VS Code)? Ask Claude instead:
-*"Add a user-scope MCP server named ps5 that runs `uvx ps5-remoteplay-mcp`."* Then restart Claude Code.
-
-**3. Ask the agent:** *"Connect to my PS5."* It finds the console on your network and opens a sign-in window:
-
-1. Sign in to PSN on Sony's page in that window.
-2. On the PS5 open **Settings → System → Remote Play → Link Device** and type the 8-digit PIN into the window.
-
-Done. From now on just ask: *"What's on the PS5 screen?"*
-
-> **Tip:** turn on a password for purchases in PlayStation Store. The agent is told never to confirm purchases, but it can physically navigate there.
-
-### Other ways to connect
-
-**Other MCP clients** — Claude Desktop (`claude_desktop_config.json`), Cursor and others (standard `mcpServers` JSON):
-
-```json
-{
-  "mcpServers": {
-    "ps5": { "command": "uvx", "args": ["ps5-remoteplay-mcp"] }
-  }
-}
-```
-
-**Codex** (`~/.codex/config.toml`):
+Codex, in `~/.codex/config.toml` (on Windows `%USERPROFILE%\.codex\config.toml`):
 
 ```toml
 [mcp_servers.ps5]
 command = "uvx"
 args = ["ps5-remoteplay-mcp"]
+startup_timeout_sec = 120
+tool_timeout_sec = 960
 ```
 
-**Latest version from GitHub** instead of PyPI: replace `uvx ps5-remoteplay-mcp` with
-`uvx --from git+https://github.com/khodossss/ps5-remoteplay-mcp ps5-remoteplay-mcp`.
+[VS Code, Claude Desktop, Cursor and others](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md#other-clients)
 
-**Set up from a terminal** instead of through the agent: `uvx ps5-remoteplay-mcp setup`.
+**3. Prepare the PS5.** Turn on **Settings → System → Remote Play → Enable Remote Play**. Protect purchases with a password in the account settings: the agent is told not to buy anything, but the server cannot prevent it.
 
-### Updating
+**4. Ask your agent:**
 
-`uvx` keeps using the version it downloaded first. To move to the newest release, run once and restart your agent:
+> Connect to my PS5.
 
-```
-uvx ps5-remoteplay-mcp@latest stop
-```
+A window opens on your computer. It first shows the risks for your account and console, and nothing is linked until you confirm them. Then sign in to PSN on Sony's page and type the 8-digit PIN from **Settings → System → Remote Play → Pair Device** on the PS5.
 
-This fetches the latest version and stops the running daemon, so the next tool call starts the new one.
+**5. Start with something that changes nothing:**
 
-### Optional
+> What is on my PS5 screen?
 
-- To let the agent **wake the console from rest mode**: Settings → System → Power Saving → Features Available in Rest Mode → turn on **Stay Connected to the Internet** and **Enable Turning On PS5 from Network**.
-- **Several consoles** on the network, or discovery blocked: pin one with `PS5_HOST`, e.g. `claude mcp add --env PS5_HOST=192.168.1.50 --transport stdio ps5 -- uvx ps5-remoteplay-mcp`. The console's IP is under Settings → System → System Software → Console Information.
+Watch the TV while the agent works, and keep your client's confirmation for button presses at first.
 
-## Usage
+**6. Permit every later session.** Linking with the PIN permits the first one if it starts within ten minutes. After that, the agent needs your permission each time. Turn the PS5 on first.
 
-Talk to your agent in plain language:
+- **Claude Code 2.1.246 or later:** ask the agent to connect. Claude Code asks whether it may use the tool `connect`. Answer **Yes**: this permits one session and disconnects the PS5's own controller. It asks every time, even when you have turned its permission prompts off. **Yes** is preselected: if the question appears while you are typing a message, Enter can mean **Yes**, whatever you typed. Press Esc instead.
+- **Codex CLI 0.180.0 or later:** ask the agent to connect. The server asks you in the chat each time. Type `yes` and press Enter: this permits one session and disconnects the PS5's own controller. Any other answer is a no.
+- **Codex with Full Access or in the VS Code extension, other clients, or no question in the chat:** run this in a terminal, then tell the agent to go on:
 
-- "What's on the PS5 screen right now?"
-- "Open Settings and tell me the system software version, then go back to the home screen."
-- "Launch Astro Bot and describe its main menu."
-- "In the current menu, move down to *Display and Video* and open it."
-
-The agent looks at a screenshot, presses buttons and looks again. It typically passes `snapshot_after_ms` so a single tool call returns the screen after the input, with `screen_changed` saying whether anything moved.
-
-### Tools
-
-| Tool | Arguments | What it does |
-|---|---|---|
-| `setup` | `redirect_url?`, `pin?` (chat fallback only) | First run: find the PS5 and link this computer (sign-in window + PIN) |
-| `status` | — | Console state (awake/standby), session, fps, age of the latest frame, firmware |
-| `wait_ready` | `timeout_s=30` | Wait until the video stream is live again after a reconnect or stall |
-| `snapshot` | `max_width=1024`, `quality=80` | Current screen as a JPEG |
-| `press` | `button`, `duration_ms=80` | Tap a button |
-| `hold` | `button`, `duration_ms` (≤ 10 000) | Hold a button, then release |
-| `stick` | `side`, `x`, `y` (-1..1; y=-1 is up), `duration_ms` | Deflect a stick, then re-center |
-| `trigger` | `side`, `value` (0..1), `duration_ms` | Analog L2/R2 |
-| `sequence` | `steps[]` | Several inputs in one call (press / hold / stick / trigger / wait) |
-| `release_all` | — | Release every button, center the sticks, release the triggers |
-| `disconnect` | — | End the Remote Play session and stop the daemon, handing the console back |
-| `wake` | — | Wake the console from rest mode |
-| `standby` | `confirm="yes"` | Put the console into rest mode |
-| `viewer` | `show` | Open or close a window with the live picture on the user's computer. Closed by default; the agent opens it when you ask to see the screen |
-
-Every input tool (`press` … `sequence`) also takes `snapshot_after_ms` (return the screen that long after the input) and `until_change` (return as soon as the screen changes, waiting at most `snapshot_after_ms`).
-
-Buttons: `cross circle square triangle up down left right l1 r1 l2 r2 l3 r3 options create touchpad ps`.
-
-A `sequence` example:
-
-```json
-[{"op": "press", "button": "down"}, {"op": "wait", "duration_ms": 400}, {"op": "press", "button": "cross"}]
+```sh
+uvx ps5-remoteplay-mcp resume
 ```
 
-### CLI
+If you have set `PS5_…` variables in your client, [set them in the terminal too](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md#settings).
 
-The same package is a command-line tool: `uvx ps5-remoteplay-mcp <command>`. Installed with
-`uv tool install ps5-remoteplay-mcp`, it is also on your PATH as `ps5-remoteplay-mcp` and the short `ps5rp`.
+Within a session the agent works without asking you again. The session ends when you pick up the PS5's own controller, when the agent disconnects, when the console goes to sleep, after 10 minutes without requests, or when the connection is lost for two minutes. A shorter loss is restored without asking. The server cannot see whether you picked up the PS5's own controller in that time, so the restored session takes it away once: pick it up again.
 
+**To play while the agent is connected, use a gamepad connected to the computer.** The PS5's own controller does not work next to Remote Play: when you pick it up, the console ends the session and is yours.
+
+The agent is told to ask for a session only when you want something on the PS5, not to ask again by itself after a no or after you took the console, and not to run `resume` itself. These are rules for the agent, not a technical guarantee. **An agent that can use your terminal could run `resume` anyway**, in Claude Code and Codex too: the server cannot tell who typed it. If you do not want that, do not let the agent run this command without asking you. [Taking over](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md#taking-over-and-stopping)
+
+<details>
+<summary><b>It does not connect</b></summary>
+
+<br>
+
+- **A timeout on the first start:** run `uvx ps5-remoteplay-mcp check`, then restart the client.
+- **No PS5 found:** turn the console on and use the same network, or set its address in [`PS5_HOST`](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md#settings).
+- **The PIN is rejected:** it expires after a few minutes. Open Pair Device again.
+
+[All known problems](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md#troubleshooting)
+
+</details>
+
+<details>
+<summary><b>Update from 0.2.x</b></summary>
+
+<br>
+
+Stop the old daemon **first**, then download the new version and restart every client that uses it:
+
+```sh
+uvx ps5-remoteplay-mcp stop
+uvx ps5-remoteplay-mcp@latest check
 ```
-setup                    # find the console and link this computer (window, or --no-gui for the terminal)
-status                   # console + session state
-snapshot -o screen.jpg   # save the current screen
-press cross              # tap a button
-latency                  # press-to-screen latency
-view                     # watch the console picture in a window
-daemon                   # run the daemon in the foreground with logs (--view opens the window)
-stop                     # stop the daemon (releases all input first)
-```
 
-### Configuration
+An old client and a new daemon do not work together, and an old client still connects to the PS5 by itself: restart them all. New in 0.3.0: every session after the first needs your permission, see step 6. If linking failed in 0.2.x, ask the agent to connect again.
 
-All optional. Environment variables; CLI flags of the same name override them.
+</details>
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `PS5_HOST` | discovered | Console IP; by default the console is found on the LAN and remembered |
-| `PS5_USER` | first linked | PSN user for the session |
-| `PS5_RESOLUTION` / `PS5_FPS` | `720p` / `30` | Stream quality (`360p`…`1080p`, `30`/`60`) |
-| `PS5_QUALITY` | `default` | Video bitrate: `very_low` … `very_high`. Lower it on weak Wi-Fi |
-| `PS5_DAEMON_ADDR` | `127.0.0.1:9395` | Daemon API address (loopback only) |
-| `PS5_MAX_HOLD_MS` | `10000` | Upper bound for any hold |
-| `PS5_BACKEND` | `pyremoteplay` | `fake` runs without a console (for development) |
-| `PS5_VIEWER` | off | `1`: open the picture window whenever the daemon starts (otherwise the agent opens it on request, or run `uvx ps5-remoteplay-mcp view`). Closing it does not stop the session |
-| `PS5_IDLE_EXIT_S` | `600` | The daemon closes the session after this long without calls or computer-gamepad activity; `0` = never |
-| `PS5_CONFIG_DIR` | `~/.config/ps5-remoteplay-mcp` | Where credentials, the saved console and the log live |
+<details>
+<summary><b>Remove it</b></summary>
 
-Credentials live in `~/.config/ps5-remoteplay-mcp/profiles.json` and never appear in logs or tool responses. The daemon log is `~/.config/ps5-remoteplay-mcp/daemon.log`. A folder from an earlier version (`~/.config/ps5-agent`) is moved there automatically.
+<br>
 
-## Playing alongside the agent
+Run `uvx ps5-remoteplay-mcp stop`, then `claude mcp remove --scope user ps5` or `codex mcp remove ps5`, and delete the folder `~/.config/ps5-remoteplay-mcp`: it holds your credentials. [What else to clean up](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md#uninstall)
 
-- **Gamepad on the computer** (DualSense by USB or Bluetooth): it shares the daemon's session with the agent, and **you take priority**. Touching it interrupts the agent and drops its queued commands; the agent is refused until the gamepad has been neutral for two seconds. `status` reports `gamepad` and `human_input`.
-- Keep the daemon running while you play this way: `disconnect` would stop your input too. Unplugging the gamepad releases everything it held; after a session loss, let go of the gamepad before pressing again.
-- **Controller connected to the PS5 itself**: outside this arbitration. Ask the agent to disconnect (the `disconnect` tool) to hand the console back first.
-- Watch on the TV, or in a window on the computer: ask the agent to show the screen, or run `uvx ps5-remoteplay-mcp view`.
+</details>
 
-## Safety and reliability
+## How to stop it
 
-- **No stuck input.** Everything is released on error, when the client disconnects, when the daemon stops, and when the session drops. A watchdog releases anything held past the cap. If the daemon is killed hard mid-hold, the console releases the input together with the session (verified on hardware).
-- **One input queue.** Two agents cannot press at the same time.
-- Computer-gamepad activity keeps the daemon alive while the human plays.
-- **Reconnects** with exponential backoff; `status` reports `reconnecting` honestly. If the console gets a new IP address, it is found again by its MAC address.
-- **Stale and black frames are flagged.** A frame older than 2 s, or a black frame (content blocked from Remote Play), comes with a text warning.
-- **Wi-Fi:** lost video packets are recovered with forward error correction (Cauchy Reed-Solomon). The network test measures the real MTU/RTT.
-- The daemon API listens on `127.0.0.1` only.
+1. Interrupt the agent in its client.
+2. Run `uvx ps5-remoteplay-mcp stop`. It cancels all input, releases every button and ends the session.
 
-## Measurements
+**Closing the client is not enough.** The daemon releases what the agent held, but keeps the session until 10 minutes pass without requests. If `status` shows a warning that the daemon may end together with the client, always run `stop` first.
 
-PS5 firmware 26.06-14.10.00.03, Ethernet; host Windows 11.
+## What has been tested
 
-| Metric | Value |
+| | Where |
 |---|---|
-| Press → visible change on screen | median 110–265 ms, depending on what changes on screen |
-| Stream | 1280×720 at ~30 fps |
-| Video decoding | ~28% of one CPU core |
-| Session connect | ~2 s |
-| 3% of video packets dropped artificially | all losses recovered, 0 corrupt frames (46 in 12 s without FEC) |
+| Seeing the screen, pressing buttons, typing on the on-screen keyboard, saving a setup | **On a real PS5**, with earlier versions. [The recording](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/demo.md) |
+| Linking a new computer, the new stop, letting go of a stick and R2 when the client closes, a smooth camera move, a changed number in a narrow area, a short `checked_sequence` in such an area, taking over with a DualSense on the computer by USB | **On a real PS5**, with a release candidate of 0.3.0 |
+| No new session without `resume`: after you pick up the PS5's own controller, after `disconnect`, after rest mode and waking up; reconnecting by itself after the PS5's network cable was pulled out and put back | **On a real PS5**, with a release candidate of 0.3.0, once or twice each |
+| A whole run with Claude Code and a live model: installing, linking, pictures, menu presses, taking over with a gamepad on the computer and with the PS5's own controller, the agent asking for `resume` | **On a real PS5**, with a release candidate of 0.3.0, once |
+| The question before `connect` in Claude Code and in the Codex CLI, each with its live model: a no opens nothing, a yes opens one session with a fresh picture, and after you pick up the PS5's own controller only a new yes connects; linking through the Codex CLI | **On a real PS5**, with a release candidate of 0.3.0, once or twice each |
+| Walking with a stick, two controls at once, a button during a move, a killed daemon | **Only partly** on a real PS5: sent and released, but the effect in the game was not clearly seen |
+| `resume` after 10 idle minutes, after a killed daemon and after a loss of more than two minutes; `checked_sequence` stopping at a wrong step; read-only mode | **On a simulated console only** |
+| The same question in the VS Code extension of Claude Code and with the permission prompts of Claude Code turned off; pressing Esc at it in the Codex CLI, and Codex with Full Access, which does not show it | With a simulated console and a scripted model |
+| Claude Code and Codex on Windows 11: connecting, tools, pictures, closing the client during a hold | With a simulated console and a scripted model |
+| Partly pressed L2 and R2, a gamepad connected by Bluetooth, losing Wi-Fi, picking up the PS5's own controller while the connection is lost, macOS, Linux, the question before `connect` in the Codex extension for VS Code, other clients | **Not tested** |
 
-## Known limitations
+A simulated console shows that the program behaves as designed. It does not show how your PS5, your network or a game reacts.
 
-- One Remote Play session per console. If someone else is connected through Remote Play, the daemon waits until that session ends.
-- After the daemon is killed, the console keeps the old session for ~30–40 s; the daemon reconnects by itself afterwards.
-- The console sometimes ignores a press during a screen-transition animation. The agent sees that on the next screenshot and presses again.
-- Analog L2/R2 and sticks are implemented per the protocol but not yet verified inside a game.
-- Forwarding a computer gamepad is not yet verified with a real DualSense over USB and Bluetooth.
-- No audio.
-- The sign-in window needs a desktop session (Edge WebView2 on Windows, WebKit on macOS, GTK or Qt on Linux). Without one, the agent walks you through sign-in in the chat instead.
-- macOS is untested.
+## Risks and limits
 
-## Troubleshooting
+- **Usage guidelines.** This project uses an independent implementation of the PS Remote Play protocol. It is not affiliated with Sony. Check the PlayStation terms applicable to your region before use. Do not use it in online, competitive or economy modes. [What the terms say and what can happen](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md#sonys-terms)
+- **The agent makes mistakes.** It can misread the screen or press the wrong button, also in the store, in messages and over your saves. The server cannot tell what a press confirms. Stay near and back up important saves.
+- **Your screen goes to your model's provider.** Every screenshot becomes part of the conversation, with your messages, PSN name, e-mail or balance if they are on the screen. Close such screens first.
+- **Your console credentials stay on your computer, unencrypted.** Anyone who can read your files can use them.
+- **Lost network packets can leave a button or a stick held.** The server sends the release after every input of the agent twice, so one lost packet should do no harm. Releases from your own gamepad on the computer are sent once. If several are lost in a row, ask the agent for `release_all`. This was tested only on a simulated console.
+- **Small changes can go unnoticed.** When a digit changes, `screen_changed` may still say no, above all when the agent watches the full screen. Ask the agent to read the value before it presses again.
+- **A moving background hides the effect of a press.** On the PS5 home screen and over animated menus something always changes, so `screen_changed` for the full screen proves nothing there. The agent has to `watch` a narrow area, such as one row.
+- **No sound**, one Remote Play session per console, and a system update can break the connection at any time.
 
-| Symptom | Fix |
-|---|---|
-| `no PS5 found on the local network` | The console must be on and on the same subnet; otherwise set `PS5_HOST` |
-| `status` shows `connecting`, log says *Another Remote Play session is connected to host* | Another device (or a just-killed daemon) holds the session. Wait 30–40 s or disconnect the other device |
-| `not_set_up` | Ask the agent to set up, or run `uvx ps5-remoteplay-mcp setup` |
-| The console rejects the PIN | PINs expire after a few minutes; open Link Device again for a fresh one |
-| `wake` fails | Turn on **Enable Turning On PS5 from Network** in rest-mode features |
-| Garbled picture on Wi-Fi | Set `PS5_QUALITY=low` or `PS5_RESOLUTION=540p` |
-| Black screenshot with a warning | The game or app blocks Remote Play video |
+[Privacy](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/PRIVACY.md) · [Security](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/SECURITY.md) · [More limits](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md#more-limits)
 
-## Development
+## Documentation
 
-```
-git clone https://github.com/khodossss/ps5-remoteplay-mcp.git
-cd ps5-remoteplay-mcp
-uv sync
-uv run python tools/gate.py               # lint + format check + tests (one call)
-PS5_HOST=<ip> uv run pytest -m hardware   # round trip against a real console
-PS5_BACKEND=fake uv run ps5rp daemon      # run without a console
-```
+- [Full demo](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/demo.md): the recorded session, step by step
+- [Reference](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md): tools, clients, settings, commands, troubleshooting
+- [Changelog](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/CHANGELOG.md) · [Contributing](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/CONTRIBUTING.md)
 
-Tests run against a `FakeBackend`: frames come from a PNG folder or are synthetic, and `right`/`left` move focus. Hardware tests run only when `PS5_HOST` is set.
-## Credits
+## Credits and license
 
-- [pyremoteplay](https://github.com/ktnrg45/pyremoteplay) by ktnrg45 — the Remote Play protocol implementation. A modified copy is vendored in `src/ps5_remoteplay_mcp/vendor/pyremoteplay` (changes listed in its `NOTICE.md`).
-- [chiaki-ng](https://github.com/streetpea/chiaki-ng) — reference for protocol details; its FEC test vectors were used to validate the FEC implementation.
-- [leolobato/ps5-mcp](https://github.com/leolobato/ps5-mcp) — inspiration for the tool set and the daemon + thin MCP architecture.
+The Remote Play protocol comes from [pyremoteplay](https://github.com/ktnrg45/pyremoteplay) by ktnrg45; a modified copy is included. [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) was the reference for protocol details, [leolobato/ps5-mcp](https://github.com/leolobato/ps5-mcp) inspired the tools and the split into two programs.
 
-Not affiliated with Sony Interactive Entertainment. PlayStation and PS5 are trademarks of Sony Interactive Entertainment Inc. Games and apps named in this README belong to their owners; the project is not affiliated with them.
+[GPL-3.0](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/LICENSE), because the included copy of pyremoteplay is GPL-3.0. PlayStation, PS5 and DualSense are trademarks of Sony Interactive Entertainment Inc. Other names belong to their owners.
 
-## License
+## More from the author
 
-[GPL-3.0](LICENSE). The vendored pyremoteplay is GPL-3.0, so the whole project is distributed under the same license.
+Made by [Alexander Khodos](https://github.com/khodossss). Other open-source tools for AI agents:
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><a href="https://github.com/khodossss/live-agent-review"><img src="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/projects/live-agent-review.svg" width="64" height="64" alt=""><br><b>Live Agent Review</b></a><br>Write and review code at the same time.</td>
+<td align="center" valign="top" width="33%"><a href="https://github.com/khodossss/open-ui-mcp"><img src="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/projects/open-ui-mcp.svg" width="64" height="64" alt=""><br><b>Open UI MCP</b></a><br>Give your AI agent better design taste. Unofficial.</td>
+<td align="center" valign="top" width="33%"><a href="https://github.com/khodossss/incognito-sql"><img src="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/projects/incognito-sql.svg" width="64" height="64" alt=""><br><b>Incognito SQL</b></a><br>Give AI access to your database. Choose what it can see.</td>
+</tr>
+</table>

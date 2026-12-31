@@ -10,10 +10,13 @@ from collections import deque
 
 from .. import console
 from ..config import Config
-from .base import Button, ConsoleError, ConsoleState, Frame, Side, Status
+from .base import Button, ConsoleError, ConsoleState, Frame, Side, Status, UnconfirmedError
 
 _LOG = logging.getLogger(__name__)
 _STATUS_TTL_S = 3.0
+# What the library's session says when the console closed the control connection in an orderly way.
+_CLOSED_BY_PEER = "Session disconnected unexpectedly"
+_SMALLEST_TILT = 1.5 / 0x7FFF  # one unit of the 16-bit stick position after rounding down
 
 # pyremoteplay names; Create is SHARE in its enum.
 _BUTTON_NAMES = {b: ("SHARE" if b is Button.CREATE else b.value.upper()) for b in Button}
@@ -77,6 +80,14 @@ class RemotePlayBackend:
         self._detail = ""
         self._rgb_cache: tuple[int, Frame] | None = None
         self._pressed: set[Button] = set()
+        self._tilted: set[Side] = set()  # moved since the last `repeat_neutral`
+        self._was_ready = False  # the current session got as far as being usable
+        self._ended_by_console = False
+
+    @property
+    def host(self) -> str | None:
+        """Address of the console this backend drives; None until it is known."""
+        return self.device.host if self.device else self.cfg.host
 
     # --- helpers ---------------------------------------------------------
     async def _ensure_device(self, rediscover: bool = False):
@@ -102,8 +113,12 @@ class RemotePlayBackend:
         if not force and time.monotonic() - self._status_at <= _STATUS_TTL_S:
             return self._console
         self._status_at = time.monotonic()
-        if not console.is_set_up(self.cfg):
-            self._console, self._detail = ConsoleState.NOT_SET_UP, "not set up yet: run the setup tool"
+        try:
+            linked, why = console.is_set_up(self.cfg), "not set up yet: run the setup tool"
+        except ConsoleError as err:  # unreadable credentials: say so instead of asking to link again
+            linked, why = False, str(err)
+        if not linked:
+            self._console, self._detail = ConsoleState.NOT_SET_UP, why
             return self._console
         try:
             device = await self._ensure_device()
@@ -127,6 +142,28 @@ class RemotePlayBackend:
         session = self.device.session if self.device else None
         return bool(session and session.is_ready and not session.is_stopped and _stream_open(session))
 
+    def _note_end(self) -> None:
+        """Remember that the console closed the session. Call it before ending a session ourselves: a session
+        found stopped was not stopped by us. The console says goodbye in the stream ("Server shutting down")
+        and closes the control connection; whichever arrives first ends the session here. A lost link brings
+        neither: it shows as a stall, a reset or a failed send."""
+        session = self.device.session if self.device else None
+        if session is None or not session.is_stopped:
+            return
+        closed = self._was_ready and session.error == _CLOSED_BY_PEER
+        if session.disconnect_reason or closed:
+            self._ended_by_console = True
+
+    def _drop_session(self) -> None:
+        self._note_end()
+        session = self.device.session
+        self.device.disconnect()
+        if session is not None and session.is_stopped:
+            # After the console's goodbye the library leaves its connections open and keeps answering on them.
+            for owner in (session, session.stream):
+                if (protocol := getattr(owner, "_protocol", None)) is not None:
+                    protocol.close()
+
     def _controller(self):
         if not self._session_up:
             raise ConsoleError("no Remote Play session")
@@ -143,17 +180,19 @@ class RemotePlayBackend:
             _LOG.warning("input send failed (%s); dropping the session", err)
             self._pressed = set()
             self.device.controller.stop()
-            self.device.disconnect()
+            self._drop_session()
             raise ConsoleError(f"Remote Play session lost while sending input: {err}") from err
 
     # --- ConsoleBackend --------------------------------------------------
     async def connect(self) -> None:
         if self._session_up:
             return
+        self._ended_by_console = self._was_ready = False
+        if self.device:
+            self.device.disconnect()  # the old session: its end must not count for the new one
         state = await self._refresh_console(force=True)
         if state is not ConsoleState.AWAKE:
             raise ConsoleError(self._detail or f"console is {state.value}")
-        self.device.disconnect()
         self.receiver = _make_receiver()
         session = self.device.create_session(
             self._user(),
@@ -168,12 +207,13 @@ class RemotePlayBackend:
         if not await self.device.connect():
             raise ConsoleError(f"session refused: {getattr(session, 'error', '') or 'connect failed'}")
         if not await self.device.async_wait_for_session(timeout=20):
-            self.device.disconnect()
+            self._drop_session()
             raise ConsoleError("session did not become ready")
+        self._was_ready = True
         deadline = time.monotonic() + 15
         while self.receiver.frame_id == 0:
             if time.monotonic() > deadline or session.is_stopped:
-                self.device.disconnect()
+                self._drop_session()
                 raise ConsoleError("no video frames received")
             await asyncio.sleep(0.05)
         self.device.controller.start()
@@ -187,7 +227,7 @@ class RemotePlayBackend:
                 await self.release_all()
         finally:
             self.device.controller.stop()
-            self.device.disconnect()
+            self._drop_session()
 
     async def status(self) -> Status:
         try:
@@ -195,6 +235,7 @@ class RemotePlayBackend:
         except OSError as err:
             return Status(ConsoleState.UNREACHABLE, False, detail=str(err))
         up = self._session_up
+        self._note_end()
         return Status(
             console=state,
             session_up=up,
@@ -203,6 +244,7 @@ class RemotePlayBackend:
             firmware=self.device.system_version if self.device else None,
             app=self.device.app_name if self.device else None,
             detail=self._detail,
+            ended_by_console=self._ended_by_console,
         )
 
     def latest_frame(self) -> Frame | None:
@@ -228,6 +270,7 @@ class RemotePlayBackend:
 
     async def set_stick(self, side: Side, x: float, y: float) -> None:
         controller = self._controller()
+        self._tilted.add(side)
         controller.stick(side.value, point=(float(x), float(y)))
         # send now, from this thread: left to the controller's worker thread, a centering sent
         # right before a disconnect is dropped with the closed stream
@@ -255,8 +298,25 @@ class RemotePlayBackend:
         # Only what we pressed: a release burst for every button floods the stream for nothing.
         await self.set_buttons(set())
         for side in Side:
-            await self.set_stick(side, 0.0, 0.0)
+            await self._center_again(side)
             await self.set_trigger(side, 0.0)
+
+    async def _center_again(self, side: Side) -> None:
+        """The library sends a stick only when its position changed, so a lost centering would never be
+        repeated. The smallest step the packet can carry makes the center new again; no game can feel it."""
+        await self.set_stick(side, _SMALLEST_TILT, 0.0)
+        await self.set_stick(side, 0.0, 0.0)
+
+    async def repeat_neutral(self) -> None:
+        if not self._session_up or self._pressed:
+            return
+        for side in sorted(self._tilted):
+            await self._center_again(side)
+        self._tilted.clear()
+        # Every button packet carries the last five events, so any new event repeats the releases before it.
+        # A released trigger is one that changes nothing. Never the old packet again: the console takes a
+        # repeated history under a new number for new events.
+        await self.set_trigger(Side.LEFT, 0.0)
 
     async def wake(self) -> None:
         state = await self._refresh_console(force=True)
@@ -266,7 +326,7 @@ class RemotePlayBackend:
             raise ConsoleError(self._detail or f"console is {state.value}")
         self.device.wakeup(user=self._user())
         if not await self.device.async_wait_for_wakeup(timeout=60):
-            raise ConsoleError(
+            raise UnconfirmedError(
                 "console did not wake within 60 s (is 'Enable Turning On PS5 from Network' on?)"
             )
         self._status_at = 0.0
@@ -276,12 +336,16 @@ class RemotePlayBackend:
             await self.release_all()
             ok = await self.device.session.async_standby()
         else:
+            # without a session the library opens one, and that would end the game of a user who took over
+            self._note_end()
+            if self._ended_by_console:
+                raise ConsoleError("the console has just ended the session")
             state = await self._refresh_console(force=True)
             if state is not ConsoleState.AWAKE:
                 raise ConsoleError(self._detail or f"console is {state.value}")
             ok = await self.device.standby(self._user())
         self.device.controller.stop()
-        self.device.disconnect()
+        self._drop_session()
         self._status_at = 0.0
         if not ok:
-            raise ConsoleError("standby request was not acknowledged")
+            raise UnconfirmedError("standby request was not acknowledged")

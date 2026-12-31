@@ -3,8 +3,10 @@ from __future__ import annotations
 import inspect
 import json
 import logging
+import os
 import pathlib
 import select
+import tempfile
 import time
 from binascii import hexlify
 
@@ -96,11 +98,32 @@ def get_profiles(path: str = "") -> dict:
 def write_profiles(profiles: dict, path: str = ""):
     """Write profile data."""
     if not path:
-        path = pathlib.Path.home() / PROFILE_DIR / PROFILE_FILE
+        path = check_dir() / PROFILE_FILE
     else:
         path = pathlib.Path(path)
-    with open(path, "w", encoding="utf-8") as _file:
-        json.dump(profiles, _file)
+        path.parent.mkdir(parents=True, exist_ok=True)
+    # Written aside and moved into place: a failed write must not destroy the saved profiles.
+    # mkstemp creates the file readable by its owner only.
+    handle, temp = tempfile.mkstemp(prefix=f"{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with open(handle, "w", encoding="utf-8") as _file:
+            json.dump(profiles, _file)
+        _replace(temp, path)
+    except BaseException:
+        os.unlink(temp)
+        raise
+
+
+def _replace(source: str, target: pathlib.Path):
+    """os.replace; on Windows it fails while another process is reading the target, so try for a second."""
+    for attempt in range(20):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if attempt == 19:
+                raise
+            time.sleep(0.05)
 
 
 def get_users(device_id: str, profiles: dict = None, path: str = "") -> list[str]:

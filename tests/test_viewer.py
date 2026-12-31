@@ -6,11 +6,18 @@ import io
 import httpx
 from PIL import Image
 
+from ps5_remoteplay_mcp.access import api_url, request_headers
 from ps5_remoteplay_mcp.config import from_env
+
+from .conftest import PATIENT_S
+
+
+def api(cfg) -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=PATIENT_S, base_url=api_url(cfg), headers=request_headers(cfg))
 
 
 async def test_frame_serves_new_frames_only(cfg, daemon, fake):
-    async with httpx.AsyncClient(base_url=cfg.daemon_url) as http:
+    async with api(cfg) as http:
         response = await http.get("/frame")
         assert response.status_code == 200 and response.headers["content-type"] == "image/jpeg"
         frame_id = int(response.headers["x-frame-id"])
@@ -23,7 +30,7 @@ async def test_frame_serves_new_frames_only(cfg, daemon, fake):
 
 async def test_frame_does_not_keep_daemon_alive(cfg, daemon):
     daemon.last_call = 0.0
-    async with httpx.AsyncClient(base_url=cfg.daemon_url) as http:
+    async with api(cfg) as http:
         assert (await http.get("/frame")).status_code == 200
     assert daemon.last_call == 0.0
 
@@ -31,7 +38,7 @@ async def test_frame_does_not_keep_daemon_alive(cfg, daemon):
 async def test_frame_without_video(cfg, daemon, fake):
     fake.awake = False
     await fake.disconnect()
-    async with httpx.AsyncClient(base_url=cfg.daemon_url) as http:
+    async with api(cfg) as http:
         assert (await http.get("/frame")).status_code == 204
 
 

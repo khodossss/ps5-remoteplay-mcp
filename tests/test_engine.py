@@ -5,7 +5,8 @@ import pytest
 
 from ps5_remoteplay_mcp.backend import Button, Side
 from ps5_remoteplay_mcp.backend.fake import FakeBackend
-from ps5_remoteplay_mcp.engine import InputEngine, Step
+from ps5_remoteplay_mcp.engine import InputAbortedError, InputEngine, Step
+from ps5_remoteplay_mcp.outcome import Outcome
 
 
 @pytest.fixture
@@ -126,3 +127,33 @@ async def test_inputs_are_serialized(engine, fake):
 def test_step_validation(raw):
     with pytest.raises(ValueError):
         Step.parse(raw)
+
+
+async def test_stop_while_a_step_lets_go_ends_the_sequence(engine, fake, monkeypatch):
+    """The stop comes after the last pause of a step, so only the check between two steps can notice it."""
+    steps = [Step.parse({"op": "press", "button": b, "duration_ms": 5}) for b in ("down", "cross")]
+    set_buttons, stops = fake.set_buttons, []
+
+    async def slow_release(pressed):
+        await set_buttons(pressed)
+        if not pressed and not stops:
+            stops.append(asyncio.create_task(engine.abort("stopped by release_all")))
+            await asyncio.sleep(0)
+
+    monkeypatch.setattr(fake, "set_buttons", slow_release)
+    with pytest.raises(InputAbortedError, match="after 1 of 2 steps") as stopped:
+        await engine.run(steps)
+    await stops[0]
+    assert stopped.value.outcome is Outcome.CANCELLED and fake.idle
+    assert ["cross"] not in [arg for _, op, arg in fake.log if op == "buttons"]
+
+
+async def test_neutral_is_repeated_after_every_input_and_every_stop(engine, fake):
+    await engine.run([Step.parse(s) for s in ({"op": "press", "button": "up"}, {"op": "wait"})])
+    assert fake.neutral_repeats == 1
+    hold = asyncio.create_task(engine.hold(Button.R2, 900))
+    await asyncio.sleep(0.05)
+    await engine.abort("stopped by release_all")
+    with pytest.raises(InputAbortedError):
+        await hold
+    assert fake.neutral_repeats == 3 and fake.idle  # the cleanup of the hold, then the stop itself

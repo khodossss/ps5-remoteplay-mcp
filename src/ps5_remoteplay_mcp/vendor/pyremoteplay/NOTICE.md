@@ -18,4 +18,8 @@ Only the protocol modules are included (no GUI, gamepad or CLI). Changes made fo
   killed the stream on Windows.
 - `av.py`: forward error correction uses `ps5_remoteplay_mcp.fec` (pure numpy) instead of the `pyjerasure`
   C extension.
+- `profile.py`: `Profiles.save()` without a path writes to the default path that `load()` reads, not to
+  `~/.pyremoteplay`.
+- `util.py`: `write_profiles` creates the missing folder and replaces the file atomically, readable by
+  its owner only.
 - `device.py`: removed the PlayStation Store cover-art lookup (dropped the `pyps4-2ndscreen` dependency).

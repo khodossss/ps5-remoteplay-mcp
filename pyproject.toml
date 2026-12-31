@@ -1,10 +1,23 @@
 [project]
 name = "ps5-remoteplay-mcp"
-version = "0.2.2"
-description = "MCP server that lets an LLM agent see and drive a stock PS5 over Remote Play"
+version = "0.3.0"
+description = "Give your AI agent a controller. Unofficial MCP server: it sees your PS5 screen and presses the buttons over your home network."
 dynamic = ["readme"]
 license = "GPL-3.0-only"
+authors = [{ name = "khodossss" }]
 requires-python = ">=3.12"
+keywords = ["mcp", "mcp-server", "ai-agent", "ps5", "remote-play", "claude-code", "codex"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: Microsoft :: Windows :: Windows 11",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Games/Entertainment",
+]
 dependencies = [
     "aiohttp>=3.9",
     "av>=12",
@@ -22,6 +35,11 @@ dependencies = [
     "pywebview>=5",
     "requests>=2.31",
 ]
+
+[project.urls]
+Repository = "https://github.com/khodossss/ps5-remoteplay-mcp"
+Issues = "https://github.com/khodossss/ps5-remoteplay-mcp/issues"
+Changelog = "https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/CHANGELOG.md"
 
 [project.scripts]
 ps5-remoteplay-mcp = "ps5_remoteplay_mcp.cli:entry"
@@ -43,14 +61,17 @@ pattern = '\]\((docs/[^)]+)\)'
 replacement = '](https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/\1)'
 
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
-pattern = '\]\(LICENSE\)'
-replacement = '](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/LICENSE)'
+pattern = '\]\((LICENSE|SECURITY\.md|PRIVACY\.md|CHANGELOG\.md)\)'
+replacement = '](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/\1)'
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ps5_remoteplay_mcp"]
 
 [tool.hatch.build.targets.sdist]
-exclude = ["docs/demo"]  # the README GIFs are served from GitHub; they only bloat the source archive
+# An allowlist: a build from the development repository must not pick up the agent's files, and the README
+# images are served from GitHub. pyproject.toml and LICENSE are always added; the text of the README is in
+# PKG-INFO.
+only-include = ["src", "tests", "tools/gate.py", "uv.lock", "SECURITY.md", "PRIVACY.md", "CHANGELOG.md"]
 
 [dependency-groups]
 dev = [

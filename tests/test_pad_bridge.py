@@ -22,11 +22,11 @@ def test_dualsense_mapping_and_axis_limits():
     assert state_from_sdl(set(), {"LEFTX": 100, "TRIGGERRIGHT": -32768}).idle
 
 
-async def test_human_takes_over_agent_and_mcp_refuses_input(cfg, daemon, fake):
+async def test_human_takes_over_agent_and_mcp_refuses_input(cfg, daemon, fake, patient):
     client = DaemonClient(cfg, autostart=False)
     try:
         async with Client(build_server(cfg, client)) as mcp:
-            task = asyncio.create_task(client.input("hold", button="cross", duration_ms=1_500))
+            task = asyncio.create_task(client.input("hold", button="cross", duration_ms=2_000))
             await until(lambda: Button.CROSS in fake.pressed)
             human = PadState(frozenset({Button.CIRCLE}))
             daemon.pad.submit(human)
@@ -44,15 +44,15 @@ async def test_human_takes_over_agent_and_mcp_refuses_input(cfg, daemon, fake):
             daemon.pad.submit(IDLE)
             await until(lambda: fake.idle)
             assert daemon.pad.active
-            async with asyncio.timeout(3):
-                while daemon.pad.active:  # noqa: ASYNC110 — exercise the real grace deadline
-                    await asyncio.sleep(0.02)
+            assert daemon.pad._until - time.monotonic() <= 2.0
+            await until(lambda: not daemon.pad.active)  # the real grace deadline
             await client.input("press", button="right", duration_ms=1)
             assert fake.index == 1 and fake.idle
     finally:
         await client.aclose()
 
 
+@pytest.mark.usefixtures("virtual_time")
 async def test_axes_unplug_and_reader_failure_release(daemon, fake):
     state = state_from_sdl(set(), {"LEFTX": 32767, "TRIGGERRIGHT": 32767})
     daemon.pad.submit(state)
@@ -69,6 +69,7 @@ async def test_axes_unplug_and_reader_failure_release(daemon, fake):
     assert fake.idle
 
 
+@pytest.mark.usefixtures("virtual_time")
 async def test_session_loss_drops_old_pad_state(daemon, fake):
     state = PadState(frozenset({Button.CIRCLE}))
     daemon.pad.submit(state)
@@ -85,6 +86,7 @@ async def test_session_loss_drops_old_pad_state(daemon, fake):
     assert fake.idle
 
 
+@pytest.mark.usefixtures("virtual_time")
 async def test_forwarding_error_releases_and_requires_neutral(daemon, fake):
     fake.fail_next = RuntimeError("lost stream")
     state = PadState(frozenset({Button.CIRCLE}))
@@ -101,18 +103,21 @@ async def test_forwarding_error_releases_and_requires_neutral(daemon, fake):
     assert fake.idle
 
 
+@pytest.mark.usefixtures("virtual_time")
 async def test_healthy_held_pad_is_not_capped_by_agent_watchdog(daemon, fake):
     daemon.engine.max_hold_ms = 10
     state = PadState(frozenset({Button.CIRCLE}))
     for _ in range(7):
+        submitted = time.monotonic()
         daemon.pad.submit(state)
         await asyncio.sleep(0.1)
     assert fake.pressed == {Button.CIRCLE} and daemon.engine.watchdog_trips == 0
-    assert daemon.last_call > time.monotonic() - 0.2
+    assert daemon.last_call >= submitted
     await daemon.pad.stop()
     assert fake.idle
 
 
+@pytest.mark.usefixtures("virtual_time")
 async def test_stalled_stream_releases_human_input(daemon, fake):
     state = PadState(frozenset({Button.CIRCLE}))
     daemon.pad.submit(state)
@@ -128,6 +133,7 @@ async def test_stalled_stream_releases_human_input(daemon, fake):
     assert fake.idle
 
 
+@pytest.mark.usefixtures("virtual_time")
 async def test_human_activity_keeps_idle_daemon_alive(cfg, daemon, fake):
     from dataclasses import replace
 

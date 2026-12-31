@@ -217,7 +217,7 @@ class Profiles(UserDict):
 
         :param path: Path to file. If not given will use default path.
         """
-        write_profiles(self.data, path)
+        write_profiles(self.data, path or self.__DEFAULT_PATH)
 
     def get_users(self, device_id: str) -> list[str]:
         """Return all users that are registered with a device.
