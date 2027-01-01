@@ -36,7 +36,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: platforms ${{ inputs.jobs }} ${{ inputs.os }} ${{ inputs.check }} ${{ inputs.python }}
+  group: platforms ${{ toJSON(inputs) }}
   cancel-in-progress: true
 
 env:
@@ -100,8 +100,10 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: false
-      - run: uv run --no-project --python 3.14 tools/check_published.py ${{ matrix.check }}
+      - run: uv run --no-project --python 3.14 tools/check_published.py "$CHECK"
+        shell: bash
         env:
+          CHECK: ${{ matrix.check }}
           CHECK_PYTHON: ${{ inputs.python }}
           PYTHONUTF8: "1"
       - name: The same with a screen

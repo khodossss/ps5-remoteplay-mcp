@@ -25,6 +25,7 @@ from pathlib import Path
 NEW, OLD = os.environ.get("CHECK_VERSION", "0.3.0"), "0.2.2"
 NAME = "ps5-remoteplay-mcp"
 POSIX = os.name == "posix"
+INTEL_MAC = (sys.platform, platform.machine()) == ("darwin", "x86_64")
 REDIRECT = "https://remoteplay.dl.playstation.net/remoteplay/redirect?code=synthetic"
 PIN = "12345678"
 bad = 0
@@ -107,7 +108,14 @@ class User:
         r.s, r.all = time.monotonic() - t, f"exit {r.returncode}\n{r.stdout}{r.stderr}"
         for line in r.stderr.splitlines():
             if line.strip().startswith("Built "):
-                note(f"no ready build, made from source: {line.strip()[6:]}")
+                package = line.strip()[6:]
+                # proxy-tools is plain Python. CI machines have Rust and compilers, users may not.
+                if package.startswith("proxy-tools==") or (
+                    INTEL_MAC and package.startswith("cryptography==")
+                ):
+                    note(f"no ready build, made from source: {package}")
+                else:
+                    check("a ready build for this system", False, package)
         return r
 
 
@@ -321,7 +329,11 @@ def share(u):
         again, seen = the_only_daemon(u)
         check(f"{n}: one new daemon", again and again != pid, (pid, seen))
         text = servers[0].call("press", button="right")
-        check(f"{n}: it has no permission of the killed one", "outcome=sent" not in text, text)
+        check(
+            f"{n}: it has no permission of the killed one",
+            "resume" in text and "outcome=sent" not in text,
+            text,
+        )
         for s in servers:
             s.p.stdin.close()
             s.p.wait(60)
@@ -685,7 +697,7 @@ def main(name):
     user = User(base)
     print(f"{name}: {NAME} {NEW}, {sys.platform}", flush=True)
     try:
-        if (sys.platform, platform.machine()) == ("darwin", "x86_64"):
+        if INTEL_MAC:
             intel_mac(user)
         globals()[name](user)
     except Exception as err:

@@ -5,7 +5,7 @@
 # `cryptography` has no ready build for Intel Macs since version 49, so it is compiled. Its build tool,
 # maturin, downloads Rust by itself when it finds none: "no Rust on this Mac" and "no Rust at all" differ.
 set -u
-[ "${GITHUB_ACTIONS:-}" = true ] && [ "$(uname -sm)" = "Darwin x86_64" ] || { echo "only for CI"; exit 2; }
+[ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && [ "$(uname -sm)" = "Darwin x86_64" ] || { echo "only for CI"; exit 2; }
 WORK=$(mktemp -d)
 WORK=$(cd "$WORK" && pwd -P)
 bad=0
@@ -52,6 +52,7 @@ try() {
 brew_away
 try no-rust-at-all MATURIN_NO_INSTALL_RUST=1
 verdict "no Rust, and none may be downloaded" "$result" fails   # if it installs, Rust was not hidden
+verdict "the reason is the missing Rust" "$(grep -qi "cargo in your PATH" "$WORK/no-rust-at-all.err" && echo yes || echo no)" yes
 try clean-mac
 echo "RESULT a Mac with Apple's command line tools, without Rust and Homebrew: $result"
 echo "cryptography<49" >"$WORK/limit.txt"

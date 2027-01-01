@@ -291,12 +291,16 @@ async def test_several_clients_start_one_daemon_and_recover_when_it_dies(tmp_pat
             (pid,) = serving
             return pid if set(found) <= {pid, found[pid]} else None
 
-        await wait_until(the_only_one, 10)  # the losers of the race are gone, not waiting for the port
-        pid = the_only_one()
+        async def settled():
+            """The losers of a race leave, they do not wait for the port."""
+            seen = []
+            await wait_until(lambda: seen.append(the_only_one()) or seen[-1], 10)
+            return seen[-1]
+
+        pid = await settled()
         psutil.Process(pid).kill()
         assert (await clients[1].status())["backend"] == "fake"  # started again with the same settings
-        await wait_until(the_only_one, 10)
-        assert the_only_one() != pid
+        assert await settled() != pid
         with pytest.raises(DaemonError, match="needs the user's permission"):  # the killed one had it
             await clients[0].input("press", button="right", duration_ms=1)
         assert (await clients[0].resume())["ready"] is True
