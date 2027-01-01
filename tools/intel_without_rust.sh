@@ -44,7 +44,7 @@ try() {
   echo "exit $code after $((SECONDS - t)) s"
   cat "$home.out"
   grep -iE "rust not found|rustup|downloading.*(rust|cargo)|^ *Built |openssl|xcrun|xcode|error:" "$home.err" |
-    grep -v "TRACE" | cut -c1-220 | awk '!seen[$0]++' | tail -40
+    grep -vE "TRACE|DEBUG (Looking|Skipping)|cargo:" | cut -c1-220 | awk '!seen[$0]++' | tail -40
   echo "Rust that the installation brought: $(find "$home" \( -type f -o -type l \) -name cargo | head -3 | tr '\n' ' ')"
   [ $code = 0 ] && grep -q "components: ok" "$home.out" && result=installs || result=fails
 }

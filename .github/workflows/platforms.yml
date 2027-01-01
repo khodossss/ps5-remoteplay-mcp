@@ -21,6 +21,9 @@ on:
       check:
         description: Checks of the job use
         default: '["install", "share", "upgrade", "link", "window", "lan"]'
+      python:
+        description: Python of the job use, as uv names it (cpython-3.14-windows-x86_64-none on an ARM machine)
+        default: "3.14" # as in issue #2
       tests_from:
         description: Tests of the published archive, or of this repository (a corrected test, the same program)
         type: choice
@@ -33,7 +36,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: platforms ${{ inputs.jobs }} ${{ inputs.os }} ${{ inputs.check }}
+  group: platforms ${{ inputs.jobs }} ${{ inputs.os }} ${{ inputs.check }} ${{ inputs.python }}
   cancel-in-progress: true
 
 env:
@@ -99,7 +102,7 @@ jobs:
           enable-cache: false
       - run: uv run --no-project --python 3.14 tools/check_published.py ${{ matrix.check }}
         env:
-          CHECK_PYTHON: "3.14" # as in issue #2
+          CHECK_PYTHON: ${{ inputs.python }}
           PYTHONUTF8: "1"
       - name: The same with a screen
         if: matrix.check == 'window' && startsWith(matrix.os, 'ubuntu')
@@ -107,7 +110,7 @@ jobs:
           command -v xvfb-run || { sudo apt-get update -q && sudo apt-get install -yq xvfb; }
           xvfb-run -a uv run --no-project --python 3.14 tools/check_published.py window
         env:
-          CHECK_PYTHON: "3.14"
+          CHECK_PYTHON: ${{ inputs.python }}
 
   steam-os-like:
     if: inputs.jobs == 'all' || inputs.jobs == 'steam-os-like'
