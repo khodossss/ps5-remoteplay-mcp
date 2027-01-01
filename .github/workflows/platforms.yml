@@ -1,0 +1,98 @@
+# Checks the version that is published on PyPI on Linux, macOS and Windows. Started by hand only.
+# Publishes nothing, uses no secrets and never contacts a PS5: the console is simulated.
+name: platforms
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published version to check
+        default: "0.3.0"
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: platforms
+  cancel-in-progress: true
+
+env:
+  CHECK_VERSION: ${{ inputs.version }}
+
+jobs:
+  tests:
+    name: tests, ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # only standard runners: they are free in a public repository
+        os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest]
+        python: ["3.12", "3.14", "3.15"]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      - name: Tests from the published source archive, program from the published wheel
+        run: |
+          uv venv -q --python ${{ matrix.python }} venv
+          PY="$PWD/venv/bin/python"; [ "$RUNNER_OS" = Windows ] && PY="$PWD/venv/Scripts/python.exe"
+          uv pip install --python "$PY" "ps5-remoteplay-mcp==$CHECK_VERSION" "pytest>=9.1.1" "pytest-asyncio>=1.4.0" pip
+          "$PY" -m pip download -q --no-deps --no-binary ps5-remoteplay-mcp "ps5-remoteplay-mcp==$CHECK_VERSION"
+          tar -xzf ps5_remoteplay_mcp-*.tar.gz
+          cd ps5_remoteplay_mcp-*/
+          rm -r src
+          "$PY" -P -c "import ps5_remoteplay_mcp as p; print(p.__file__); assert 'site-packages' in p.__file__"
+          "$PY" -P -m pytest -q -ra tests
+
+  use:
+    name: ${{ matrix.check }}, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest]
+        check: [install, upgrade, link, window, lan]
+        exclude:
+          - { os: windows-latest, check: lan } # other code there, and the tests cover it
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      - run: uv run --no-project --python 3.14 tools/check_published.py ${{ matrix.check }}
+        env:
+          CHECK_PYTHON: "3.14" # as in issue #2
+          PYTHONUTF8: "1"
+      - name: The same with a screen
+        if: matrix.check == 'window' && matrix.os == 'ubuntu-latest'
+        run: xvfb-run -a uv run --no-project --python 3.14 tools/check_published.py window
+        env:
+          CHECK_PYTHON: "3.14"
+
+  steam-os-like:
+    # SteamOS is built on Arch Linux. This is not a Steam Deck: no SteamOS, no Game Mode, no real network.
+    name: ${{ matrix.check }}, Arch Linux container
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [link, install, upgrade]
+    steps:
+      - run: pacman -Syu --noconfirm --needed git uv python && useradd -m deck
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          install -m 644 tools/check_published.py /home/deck/
+          cd /home/deck
+          runuser -u deck -- env HOME=/home/deck CHECK_PYTHON=3.14 python -u check_published.py ${{ matrix.check }}
