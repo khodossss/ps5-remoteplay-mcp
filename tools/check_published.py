@@ -644,13 +644,18 @@ def window(u):
             "it keeps running and shows nothing",
         )
         check("no display: `view` does not crash", "Traceback" not in out, (p.returncode, out))
-        server = Server(u, u.mcp)
-        server.hello()
-        text = server.call("viewer", show=True)
+    server = Server(u, u.mcp)
+    server.hello()
+    text = server.call("viewer", show=True)
+    if display:
+        check("`viewer` opens the window", "window is open" in text, text)
+        text = server.call("viewer", show=False)
+        check("`viewer` closes it", "window is closed" in text, text)
+    else:
         known("no display: `viewer` does not call the window open", "window is open" not in text, text)
-        server.p.stdin.close()
-        server.p.wait(60)
-        u.run(*u.ps5rp, "stop")
+    server.p.stdin.close()
+    server.p.wait(60)
+    u.run(*u.ps5rp, "stop")
 
 
 # --- finding the console -----------------------------------------------------------------------------------
