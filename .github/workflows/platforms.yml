@@ -1,5 +1,6 @@
 # Checks the version that is published on PyPI on Linux, macOS and Windows. Started by hand only.
 # Publishes nothing, uses no secrets and never contacts a PS5: the console is simulated.
+# One part again: gh workflow run platforms.yml -f jobs=use -f os='["macos-latest"]' -f check='["share"]'
 name: platforms
 
 on:
@@ -9,11 +10,33 @@ on:
         description: Published version to check
         default: "0.3.0"
         required: true
+      jobs:
+        description: Which jobs
+        type: choice
+        options: [all, tests, use, steam-os-like, intel-without-rust]
+        default: all
+      os:
+        description: Systems of the jobs tests and use (only standard runners, they are free in a public repository)
+        default: '["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest", "macos-15-intel", "windows-latest", "windows-11-arm"]'
+      check:
+        description: Checks of the job use
+        default: '["install", "share", "upgrade", "link", "window", "lan"]'
+      python:
+        description: Python of the job use, as uv names it (cpython-3.14-windows-x86_64-none on an ARM machine)
+        default: "3.14" # as in issue #2
+      tests_from:
+        description: Tests of the published archive, or of this repository (a corrected test, the same program)
+        type: choice
+        options: [published, repository]
+        default: published
+      select:
+        description: Only these tests (an expression for pytest -k)
+        default: ""
 
 permissions: {}
 
 concurrency:
-  group: platforms
+  group: platforms ${{ toJSON(inputs) }}
   cancel-in-progress: true
 
 env:
@@ -21,23 +44,30 @@ env:
 
 jobs:
   tests:
+    if: inputs.jobs == 'all' || inputs.jobs == 'tests'
     name: tests, ${{ matrix.os }}, Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        # only standard runners: they are free in a public repository
-        os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest]
+        os: ${{ fromJSON(inputs.os) }}
         python: ["3.12", "3.14", "3.15"]
     defaults:
       run:
         shell: bash
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: repository
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: false
       - name: Tests from the published source archive, program from the published wheel
+        env:
+          TESTS_FROM: ${{ inputs.tests_from }}
+          SELECT: ${{ inputs.select }}
         run: |
           uv venv -q --python ${{ matrix.python }} venv
           PY="$PWD/venv/bin/python"; [ "$RUNNER_OS" = Windows ] && PY="$PWD/venv/Scripts/python.exe"
@@ -46,20 +76,23 @@ jobs:
           tar -xzf ps5_remoteplay_mcp-*.tar.gz
           cd ps5_remoteplay_mcp-*/
           rm -r src
+          if [ "$TESTS_FROM" = repository ]; then rm -r tests; cp -r ../repository/tests tests; fi
           "$PY" -P -c "import ps5_remoteplay_mcp as p; print(p.__file__); assert 'site-packages' in p.__file__"
-          "$PY" -P -m pytest -q -ra tests
+          "$PY" -P -m pytest -q -ra -k "$SELECT" tests
 
   use:
+    if: inputs.jobs == 'all' || inputs.jobs == 'use'
     name: ${{ matrix.check }}, ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest]
-        check: [install, upgrade, link, window, lan]
-        exclude:
-          - { os: windows-latest, check: lan } # other code there, and the tests cover it
+        os: ${{ fromJSON(inputs.os) }}
+        check: ${{ fromJSON(inputs.check) }}
+        exclude: # other code there, and the tests cover it
+          - { os: windows-latest, check: lan }
+          - { os: windows-11-arm, check: lan }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -67,17 +100,22 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: false
-      - run: uv run --no-project --python 3.14 tools/check_published.py ${{ matrix.check }}
+      - run: uv run --no-project --python 3.14 tools/check_published.py "$CHECK"
+        shell: bash
         env:
-          CHECK_PYTHON: "3.14" # as in issue #2
+          CHECK: ${{ matrix.check }}
+          CHECK_PYTHON: ${{ inputs.python }}
           PYTHONUTF8: "1"
       - name: The same with a screen
-        if: matrix.check == 'window' && matrix.os == 'ubuntu-latest'
-        run: xvfb-run -a uv run --no-project --python 3.14 tools/check_published.py window
+        if: matrix.check == 'window' && startsWith(matrix.os, 'ubuntu')
+        run: |
+          command -v xvfb-run || { sudo apt-get update -q && sudo apt-get install -yq xvfb; }
+          xvfb-run -a uv run --no-project --python 3.14 tools/check_published.py window
         env:
-          CHECK_PYTHON: "3.14"
+          CHECK_PYTHON: ${{ inputs.python }}
 
   steam-os-like:
+    if: inputs.jobs == 'all' || inputs.jobs == 'steam-os-like'
     # SteamOS is built on Arch Linux. This is not a Steam Deck: no SteamOS, no Game Mode, no real network.
     name: ${{ matrix.check }}, Arch Linux container
     runs-on: ubuntu-latest
@@ -96,3 +134,17 @@ jobs:
           install -m 644 tools/check_published.py /home/deck/
           cd /home/deck
           runuser -u deck -- env HOME=/home/deck CHECK_PYTHON=3.14 python -u check_published.py ${{ matrix.check }}
+
+  intel-without-rust:
+    if: inputs.jobs == 'all' || inputs.jobs == 'intel-without-rust'
+    name: installation without Rust, macos-15-intel
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      - run: bash tools/intel_without_rust.sh

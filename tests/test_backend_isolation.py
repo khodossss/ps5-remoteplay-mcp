@@ -265,36 +265,42 @@ async def test_several_clients_start_one_daemon_and_recover_when_it_dies(tmp_pat
         states = await asyncio.gather(*(c.status() for c in clients))
         assert {s["backend"] for s in states} == {"fake"}
 
-        def owners():
-            return {
-                c.pid
-                for c in psutil.net_connections("tcp4")
-                if c.laddr.port == cfg.daemon_port and c.status == "LISTEN"
-            }
-
-        def strays():
-            """Daemons for our port other than the one that serves it (and its launcher on Windows)."""
-            (owner,) = owners()
-            known = {owner, psutil.Process(owner).ppid()}
-            found = set()
-            for p in psutil.process_iter(["name"]):
-                if "python" in (p.info["name"] or "").lower() and p.pid not in known:
-                    with contextlib.suppress(psutil.Error, OSError):
-                        if (
-                            p.environ().get(access.LAUNCH_ID_ENV)
-                            and p.environ()["PS5_DAEMON_ADDR"] == address
-                        ):
-                            found.add(p.pid)
-            return found
-
         address = f"127.0.0.1:{cfg.daemon_port}"
-        await wait_until(
-            lambda: not strays(), 10
-        )  # the losers of the race are gone, not waiting for the port
-        (pid,) = owners()
+
+        def daemons():
+            """Our daemons for this port, and which of them serve it. Each process is asked about itself:
+            the list of all connections needs administrator rights on macOS."""
+            found, serving = {}, set()
+            for p in psutil.process_iter(["name"]):
+                if "python" not in (p.info["name"] or "").lower():
+                    continue
+                with contextlib.suppress(psutil.Error, OSError):  # gone meanwhile, or of another user
+                    env = p.environ()
+                    if env.get(access.LAUNCH_ID_ENV) and env.get("PS5_DAEMON_ADDR") == address:
+                        found[p.pid] = p.ppid()
+                        for c in p.net_connections("tcp4"):
+                            if c.status == "LISTEN" and c.laddr.port == cfg.daemon_port:
+                                serving.add(p.pid)
+            return found, serving
+
+        def the_only_one():
+            """Its pid, or None while there are others. On Windows its launcher belongs to it."""
+            found, serving = daemons()
+            if len(serving) != 1:  # none seen is no proof either
+                return None
+            (pid,) = serving
+            return pid if set(found) <= {pid, found[pid]} else None
+
+        async def settled():
+            """The losers of a race leave, they do not wait for the port."""
+            seen = []
+            await wait_until(lambda: seen.append(the_only_one()) or seen[-1], 10)
+            return seen[-1]
+
+        pid = await settled()
         psutil.Process(pid).kill()
         assert (await clients[1].status())["backend"] == "fake"  # started again with the same settings
-        assert owners() != {pid}
+        assert await settled() != pid
         with pytest.raises(DaemonError, match="needs the user's permission"):  # the killed one had it
             await clients[0].input("press", button="right", duration_ms=1)
         assert (await clients[0].resume())["ready"] is True
