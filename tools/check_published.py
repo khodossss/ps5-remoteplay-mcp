@@ -1,6 +1,6 @@
 """Checks a version published on PyPI the way a user gets it: clean install, upgrade, linking, windows.
 
-usage: python check_published.py install|upgrade|link|window|lan   (needs uv; standard library only)
+usage: python check_published.py install|share|upgrade|link|window|lan   (needs uv; standard library only)
 
 Every run has its own home, uv cache, settings folder and daemon port. No console and no Sony server is
 contacted: the console is simulated (PS5_BACKEND=fake) or, for linking, Sony's answer and the console's
@@ -19,6 +19,7 @@ import sys
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 NEW, OLD = os.environ.get("CHECK_VERSION", "0.3.0"), "0.2.2"
@@ -74,9 +75,6 @@ class User:
             "PS5_HOST": "192.0.2.10",
             "PS5_DAEMON_ADDR": f"127.0.0.1:{free_port()}",
         }
-        # CI machines have Rust, most users do not: a package without a ready build must not pass unseen
-        folders = self.env["PATH"].split(os.pathsep)
-        self.env["PATH"] = os.pathsep.join(f for f in folders if "cargo" not in f.lower())
         if "CHECK_PYTHON" in os.environ:
             self.env["UV_PYTHON"] = os.environ["CHECK_PYTHON"]
         for folder in ("AppData/Roaming", "AppData/Local") if not POSIX else ():
@@ -90,6 +88,7 @@ class User:
         self.conf = self.home / ".config" / NAME
         self.python = base / "tools" / NAME / ("bin/python" if POSIX else "Scripts/python.exe")
         self.ps5rp = [str(base / "bin" / ("ps5rp" if POSIX else "ps5rp.exe"))]
+        self.mcp = [str(base / "bin" / (NAME if POSIX else f"{NAME}.exe"))]
 
     def run(self, *cmd, timeout=900, **kw):
         kw.setdefault("stdin", subprocess.DEVNULL)
@@ -177,10 +176,10 @@ def private(name, conf):
 
 def intel_mac(u):
     """cryptography has no ready build for Intel Macs since 49. If that stops the installation, the rest is
-    still checked, with the last version that has one."""
-    note(f"Rust hidden: {shutil.which('cargo', path=u.env['PATH']) is None}")
+    still checked, with the last version that has one. The machines of GitHub have Rust and OpenSSL: how it
+    goes without them is the job `intel-without-rust` of the workflow, not this."""
     r = u.run(*uvx(NEW), "check")
-    check("Intel Mac without Rust: installs as the README says", r.returncode == 0, r.all)
+    check("Intel Mac of GitHub, with its Rust and OpenSSL: installs", r.returncode == 0, r.all)
     if r.returncode != 0:
         note("from here on with cryptography<49")
         limit = u.home.parent / "constraints.txt"
@@ -255,6 +254,79 @@ def install(u):
     check("~/.pyremoteplay does not appear", not (u.home / ".pyremoteplay").exists())
     log = (u.conf / "daemon.log").read_text("utf-8", "replace")
     check("no errors in the daemon's log", "Traceback" not in log and " ERROR " not in log, log)
+
+
+# --- several clients ---------------------------------------------------------------------------------------
+def daemons():
+    """Runs inside the installed tool (it has psutil): every daemon for our address, and which serve it. Each
+    process is asked about itself: the list of all connections needs administrator rights on macOS."""
+    import psutil
+
+    address = os.environ["PS5_DAEMON_ADDR"]
+    found, serving = {}, []
+    for p in psutil.process_iter(["name"]):
+        if "python" not in (p.info["name"] or "").lower():
+            continue
+        with contextlib.suppress(psutil.Error, OSError):  # gone meanwhile, or of another user
+            env = p.environ()
+            if env.get("PS5_DAEMON_LAUNCH_ID") and env.get("PS5_DAEMON_ADDR") == address:
+                found[p.pid] = p.ppid()
+                port = int(address.rpartition(":")[2])
+                if any(c.status == "LISTEN" and c.laddr.port == port for c in p.net_connections("tcp4")):
+                    serving.append(p.pid)
+    print(json.dumps([found, serving]), flush=True)
+
+
+def the_only_daemon(u):
+    """Its pid; None while there is another one (the losers of a race need a moment to leave) or none."""
+    for _ in range(10):
+        r = u.run(u.python, Path(__file__).resolve(), "daemons", timeout=60)
+        found, serving = json.loads(r.stdout)
+        if len(serving) == 1:
+            pid = serving[0]
+            if {int(x) for x in found} <= {pid, found[str(pid)]}:  # on Windows its launcher belongs to it
+                return pid, found
+        time.sleep(1)
+    return None, (found, serving)
+
+
+def share(u):
+    """Three agents and a terminal at once, again and again: always one daemon, also after it was killed."""
+    tool_install(u, NEW)
+    for n in range(1, 6):
+        servers = [Server(u, u.mcp) for _ in range(3)]
+        for s in servers:
+            s.hello()
+        with ThreadPoolExecutor(4) as pool:
+            answers = [pool.submit(s.call, "status") for s in servers]
+            terminal = pool.submit(u.run, *u.ps5rp, "status")
+            texts = [a.result(90) for a in answers]
+            r = terminal.result(90)
+        check(
+            f"{n}: all four get an answer",
+            all("daemon: not_connected" in t for t in texts) and r.returncode == 0,
+            [*texts, r.all],
+        )
+        pid, seen = the_only_daemon(u)
+        check(f"{n}: one daemon", pid, seen)
+        if not pid:
+            return
+        r = u.run(*u.ps5rp, "resume")
+        sent = [s.call("press", button="right") for s in servers]
+        check(f"{n}: all three play in its session", all("outcome=sent" in t for t in sent), [r.all, *sent])
+        os.kill(pid, signal.SIGTERM if not POSIX else signal.SIGKILL)  # on Windows both mean "kill"
+        with ThreadPoolExecutor(3) as pool:
+            texts = [a.result(90) for a in [pool.submit(s.call, "status") for s in servers]]
+        check(f"{n}: killed, all get an answer again", all("daemon: " in t for t in texts), texts)
+        again, seen = the_only_daemon(u)
+        check(f"{n}: one new daemon", again and again != pid, (pid, seen))
+        text = servers[0].call("press", button="right")
+        check(f"{n}: it has no permission of the killed one", "outcome=sent" not in text, text)
+        for s in servers:
+            s.p.stdin.close()
+            s.p.wait(60)
+        r = u.run(*u.ps5rp, "stop")
+        check(f"{n}: stop", "daemon stopped" in r.stdout, r.all)
 
 
 def tool_install(u, version):
@@ -625,9 +697,9 @@ if __name__ == "__main__":
     what = sys.argv[1]
     if what == "stubbed":
         stubbed(*sys.argv[2:])
-    elif what in ("signin_window", "find"):
+    elif what in ("signin_window", "find", "daemons"):
         globals()[what]()
-    elif what in ("install", "upgrade", "link", "window", "lan"):
+    elif what in ("install", "share", "upgrade", "link", "window", "lan"):
         main(what)
     else:
         sys.exit(__doc__)
