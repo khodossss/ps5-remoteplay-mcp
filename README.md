@@ -12,11 +12,15 @@
 <a href="#risks-and-limits"><img src="https://img.shields.io/badge/status-Unofficial-555555" alt="status: Unofficial"></a>
 <a href="https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-555555" alt="license: GPL-3.0"></a></p>
 
-**Your AI agent takes the menus. You keep the fun part.**
+**Give your AI agent a controller. Stay in control.**
 
-PS5 Remote Play MCP lets Claude Code, Codex or another MCP client see your PS5 screen and press its buttons, over your home network. It works with a stock PS5: no jailbreak, no capture card.
+PS5 Remote Play MCP lets your AI agent see your PS5 screen, press buttons and check the result. It can stop a sequence when the screen doesn't change as expected.
 
-<p align="center"><a href="#quick-start">Quick start</a> · <a href="#what-you-can-ask">What you can ask</a> · <a href="#what-has-been-tested">What is tested</a> · <a href="#risks-and-limits">Risks</a> · <a href="https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md">Reference</a></p>
+Pick up your controller to take over. Touch a gamepad connected to the computer, and the agent waits. Pick up the PS5's own controller, and the agent's session ends.
+
+For Claude Code, Codex and other MCP clients. No jailbreak. No capture card.
+
+<p align="center"><a href="#quick-start">Quick start</a> · <a href="#what-you-can-ask">What you can ask</a> · <a href="#comparison">Comparison</a> · <a href="#what-has-been-tested">What is tested</a> · <a href="#risks-and-limits">Risks</a> · <a href="https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md">Reference</a></p>
 
 ## Demo
 
@@ -64,9 +68,46 @@ Good tasks wait for you, in the menus or in a single-player game: settings, car 
   <img src="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/architecture-wide-light.svg" width="100%" alt="Your computer runs the agent, the MCP server and the daemon. The daemon talks to the PS5 over Remote Play on your home network. When the client closes, the daemon keeps running, releases what the agent held, and exits after 10 minutes without requests.">
 </picture>
 
+## Comparison
+
+**Your agent acts, checks the screen, and gives way to you.** Touch a gamepad connected to the computer, and the agent's input is refused. Other tools offer direct text input, game library access, or use with a real PS5 from macOS or Linux.
+
+|  | A new session | You take over with |
+|---|---|---|
+| **PS5 Remote Play MCP** | **Needs your permission after the first†** | **A gamepad on the PC** |
+| [ps5-agent-remote](https://github.com/Jeff-Kazzee/ps5-agent-remote) | Opens by itself | Its web page |
+| [pscon&shy;nector](https://github.com/loykin/psconnector) | You open it in the app | A controller, source build only |
+| [ludus-ps5](https://github.com/GabryXnLab/ludus-ps5) | The agent opens it | A gamepad, opt-in |
+
+|  | Checks the result | Read-only mode |
+|---|---|---|
+| **PS5 Remote Play MCP** | **✓ stops at a failed step\*** | **Opt-in** |
+| [ps5-agent-remote](https://github.com/Jeff-Kazzee/ps5-agent-remote) | Sends a picture; checks one fixed route\* | Hints only |
+| [pscon&shy;nector](https://github.com/loykin/psconnector) | Scripts can read the screen | By default |
+| [ludus-ps5](https://github.com/GabryXnLab/ludus-ps5) | ✓ after each action | While paused |
+
+|  | Strong points | Runs on |
+|---|---|---|
+| **PS5 Remote Play MCP** | **Says if a press was sent, not sent, stopped or unknown** | **Windows 11, macOS, Linux‡** |
+| [ps5-agent-remote](https://github.com/Jeff-Kazzee/ps5-agent-remote) | Types text directly, game library, store prices, web page | Windows 10, 11 |
+| [pscon&shy;nector](https://github.com/loykin/psconnector) | Full player app, scripts, game notes | macOS, Windows |
+| [ludus-ps5](https://github.com/GabryXnLab/ludus-ps5) | Published success rates, purchase block in code | Linux |
+
+<sub>✓ yes · Opt-in: off until you turn it on</sub>
+
+**Which one fits you?** [Detailed comparison and when to choose each tool](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/comparison.md)
+
+<sub>\* Ours: stopping was tested on a simulated console only. ps5-agent-remote: its route opens Terraria, and its docs report synthetic tests only.<br>† Linking with the PIN permits the first session. Later, Claude Code and Codex CLI ask you; other clients need a command in your terminal. An agent that can use your terminal could run that command itself.<br>‡ With a real PS5 we tried ours from Windows 11 only. On macOS and Linux it was tested with a simulated console. A Mac with an Intel processor needs [another installation](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md#mac-with-an-intel-processor). [What the others tried](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/comparison.md#what-you-need).</sub>
+
+**Not for action games:** every decision takes seconds. As far as we know, Sony has authorized none of these tools: read about the [account risk](#risks-and-limits).
+
+<sub>Checked on January 2, 2027, from docs and code; we did not run the other tools. [Sources and versions](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/comparison.md#versions)</sub>
+
 ## Quick start
 
-You need a PS5 and a Windows 11 computer on the same network, a PSN account, access to the TV for a one-time PIN, and [uv](https://docs.astral.sh/uv/getting-started/installation/). macOS and Linux have not been tested.
+You need a PS5 and a computer on the same network, a PSN account, access to the TV for a one-time PIN, and [uv](https://docs.astral.sh/uv/getting-started/installation/). Only Windows 11 has been used with a real PS5. Linux and macOS were tested [with a simulated console](#what-has-been-tested).
+
+**Intel Mac?** [Follow the installation guide](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md#mac-with-an-intel-processor) instead of steps 1 and 2. It took about a minute in our test.
 
 [Read the usage guidelines and risks](#risks-and-limits) before connecting.
 
@@ -186,7 +227,9 @@ Run `uvx ps5-remoteplay-mcp stop`, then `claude mcp remove --scope user ps5` or 
 | `resume` after 10 idle minutes, after a killed daemon and after a loss of more than two minutes; `checked_sequence` stopping at a wrong step; read-only mode | **On a simulated console only** |
 | The same question in the VS Code extension of Claude Code and with the permission prompts of Claude Code turned off; pressing Esc at it in the Codex CLI, and Codex with Full Access, which does not show it | With a simulated console and a scripted model |
 | Claude Code and Codex on Windows 11: connecting, tools, pictures, closing the client during a hold | With a simulated console and a scripted model |
-| Partly pressed L2 and R2, a gamepad connected by Bluetooth, losing Wi-Fi, picking up the PS5's own controller while the connection is lost, macOS, Linux, the question before `connect` in the Codex extension for VS Code, other clients | **Not tested** |
+| Installing from PyPI, upgrading from 0.2.2, linking, the MCP server, the commands, and several clients sharing one daemon: Ubuntu (x64 and ARM), macOS on Apple Silicon, macOS on Intel with OpenSSL installed, Windows Server 2025 | With a simulated console, version 0.3.0 |
+| Mac with an Intel processor, [installed from conda-forge](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md#mac-with-an-intel-processor): installing, updating from 0.2.2, starting the server, `check`, `resume`, a button press, `stop` | With a simulated console and a script in place of the agent's client, macOS 15, version 0.3.0 |
+| Partly pressed L2 and R2, a gamepad connected by Bluetooth, losing Wi-Fi, picking up the PS5's own controller while the connection is lost, a real PS5 from Linux or macOS, a Steam Deck, the question before `connect` in the Codex extension for VS Code, other clients | **Not tested** |
 
 A simulated console shows that the program behaves as designed. It does not show how your PS5, your network or a game reacts.
 
@@ -205,6 +248,7 @@ A simulated console shows that the program behaves as designed. It does not show
 
 ## Documentation
 
+- [Comparison](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/comparison.md): other tools, sources and when to choose each
 - [Full demo](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/demo.md): one session on a real PS5, step by step
 - [Reference](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md): tools, clients, settings, commands, troubleshooting
 - [Changelog](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/CHANGELOG.md) · [Contributing](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/CONTRIBUTING.md)
