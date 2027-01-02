@@ -5,17 +5,17 @@
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="img/demo-narrow-cover.png">
   <source media="(prefers-reduced-motion: reduce)" srcset="img/demo-wide-cover.png">
-  <source media="(max-width: 600px)" srcset="img/demo-narrow.gif">
-  <img src="img/demo-wide.gif" width="100%" alt="An agent sets up a car in a racing game. It presses right, but traction control stays at 5. It looks closer: the whole panel is selected, not the row. It presses confirm, then right, and the value is 6. After four changes it saves a new setup, in 2 minutes 33 seconds.">
+  <source media="(max-width: 600px)" srcset="img/demo-narrow.webp">
+  <img src="img/demo-wide.webp" width="100%" alt="An agent sets up a car in a racing game. It presses right, but traction control stays at 5. It looks closer: the whole panel is selected, not the row. It presses confirm, then right, and the value is 6. After four changes it saves a new setup, in 2 minutes 33 seconds.">
 </picture>
 
-Claude Code sets up a car in the menus of Assetto Corsa Competizione, on a real PS5. The pictures above are redrawn from the recording at the end of this page.
+Claude Code sets up a car in the menus of a racing game, on a real PS5. The pictures above are our own drawing of that session, without images from the game.
 
 ## Step by step
 
-**1. The request**, word for word:
+**1. The request**, shortened:
 
-> Find ferrari 296 monza setup, apply it for current setup and explain each change
+> Find a Monza setup, apply it and explain each change.
 
 **2. It looks first.** The agent takes a screenshot and finds the setup menu. The web page with the setup turns out to be behind a bot check, so it says so and takes the values from a file in the project folder.
 
@@ -54,32 +54,19 @@ It types a new name on the on-screen keyboard and saves again. This took 1 minut
 ## What is real
 
 - **The console, the game and the agent.** Recorded on November 6, 2026 on a real PS5, with Claude Code 2.1.318 and Claude Opus 5.5.
-- **Every value, quote and time on this page.** They are read from the recording.
+- **Every value, quote and time on this page,** except the shortened first request. They are read from our recording of the session. We no longer show the recording here, because it shows images from the game.
 
 ## What we prepared
 
 - **A file with notes** in the project folder: a reference setup for this car and track, and tuning rules such as "one or two clicks per value" and "save under a new name". Without it, the agent would depend on what it finds on the web.
 - **The menu was already open**, and the console was already linked.
-- **The animation is drawn.** The screen is simplified, the first request is shortened, and the waiting is cut.
+- **The animation is drawn.** The screen is simplified and the waiting is cut.
 
 ## What it does not show
 
 - **Version 0.3.0.** The recording was made with an earlier version. [What has been tested](../README.md#what-has-been-tested) lists which parts of 0.3.0 were tried on a real PS5, which only on a simulated console, and which not at all.
 - **A faster lap.** The recording ends in the menu. Nobody measured whether the setup is better.
 - **How often it works.** This is one session, not a success rate.
-
-## The original recording
-
-<details>
-<summary><b>Show it: 9.3 MB, 28 seconds, sped up 10 times</b></summary>
-
-<br>
-
-Left: the chat with Claude Code. Right: the PS5 screen the agent is looking at.
-
-![The original recording: Claude Code changes a car setup in Assetto Corsa Competizione on a PS5](demo/acc-car-setup.gif)
-
-</details>
 
 ## Try it
 

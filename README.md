@@ -23,8 +23,8 @@ PS5 Remote Play MCP lets Claude Code, Codex or another MCP client see your PS5 s
 <p align="center"><a href="https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/demo.md"><picture>
   <source media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/demo-narrow-cover.png">
   <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/demo-wide-cover.png">
-  <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/demo-narrow.gif">
-  <img src="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/demo-wide.gif" width="100%" alt="An agent sets up a car in a racing game. It presses right, but traction control stays at 5. It looks closer: the whole panel is selected, not the row. It presses confirm, then right, and the value is 6. After four changes it saves a new setup, in 2 minutes 33 seconds.">
+  <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/demo-narrow.webp">
+  <img src="https://raw.githubusercontent.com/khodossss/ps5-remoteplay-mcp/main/docs/img/demo-wide.webp" width="100%" alt="An agent sets up a car in a racing game. It presses right, but traction control stays at 5. It looks closer: the whole panel is selected, not the row. It presses confirm, then right, and the value is 6. After four changes it saves a new setup, in 2 minutes 33 seconds.">
 </picture></a></p>
 
 <p align="center"><b><a href="https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/demo.md">▶ See the full demo</a></b><br><sub>Redrawn from a recording on a real PS5, sped up. <a href="https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/demo.md#what-we-prepared">What we prepared</a></sub></p>
@@ -177,7 +177,7 @@ Run `uvx ps5-remoteplay-mcp stop`, then `claude mcp remove --scope user ps5` or 
 
 | | Where |
 |---|---|
-| Seeing the screen, pressing buttons, typing on the on-screen keyboard, saving a setup | **On a real PS5**, with earlier versions. [The recording](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/demo.md) |
+| Seeing the screen, pressing buttons, typing on the on-screen keyboard, saving a setup | **On a real PS5**, with earlier versions. [One session, step by step](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/demo.md) |
 | Linking a new computer, the new stop, letting go of a stick and R2 when the client closes, a smooth camera move, a changed number in a narrow area, a short `checked_sequence` in such an area, taking over with a DualSense on the computer by USB | **On a real PS5**, with a release candidate of 0.3.0 |
 | No new session without `resume`: after you pick up the PS5's own controller, after `disconnect`, after rest mode and waking up; reconnecting by itself after the PS5's network cable was pulled out and put back | **On a real PS5**, with a release candidate of 0.3.0, once or twice each |
 | A whole run with Claude Code and a live model: installing, linking, pictures, menu presses, taking over with a gamepad on the computer and with the PS5's own controller, the agent asking for `resume` | **On a real PS5**, with a release candidate of 0.3.0, once |
@@ -205,7 +205,7 @@ A simulated console shows that the program behaves as designed. It does not show
 
 ## Documentation
 
-- [Full demo](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/demo.md): the recorded session, step by step
+- [Full demo](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/demo.md): one session on a real PS5, step by step
 - [Reference](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/docs/reference.md): tools, clients, settings, commands, troubleshooting
 - [Changelog](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/CHANGELOG.md) · [Contributing](https://github.com/khodossss/ps5-remoteplay-mcp/blob/main/CONTRIBUTING.md)
 
