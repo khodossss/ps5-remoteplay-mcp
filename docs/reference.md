@@ -3,7 +3,7 @@
 Tools, clients, settings and commands of PS5 Remote Play MCP 0.3.0. New here? Start with the [README](../README.md#quick-start).
 
 - [Tools](#tools) · [Taking over and stopping](#taking-over-and-stopping) · [Read-only mode](#read-only-mode)
-- [Other clients](#other-clients) · [Commands](#commands) · [Settings](#settings)
+- [Other clients](#other-clients) · [Mac with an Intel processor](#mac-with-an-intel-processor) · [Commands](#commands) · [Settings](#settings)
 - [Troubleshooting](#troubleshooting) · [More limits](#more-limits) · [Sony's terms](#sonys-terms) · [Uninstall](#uninstall)
 
 ## Tools
@@ -146,6 +146,51 @@ In Claude Desktop, open **Settings → Developer → Edit Config**, add the entr
 
 **Codex** does not pass your terminal's variables to the server. Put `PS5_…` settings into `[mcp_servers.ps5.env]`. With `codex exec` the first request to the model can go out before the server is ready, so the model may not see the PS5 tools in its first step.
 
+## Mac with an Intel processor
+
+PyPI has no ready build of the current `cryptography`, a library the server needs, for these Macs. `uvx` tries to compile it, and the client gives up waiting. Install the server once in a terminal instead.
+
+**Install.** You need neither uv, Homebrew nor a compiler. It took about a minute in our test:
+
+```sh
+mkdir ~/ps5-mcp && (cd ~/ps5-mcp && curl -fsSL https://micro.mamba.pm/api/micromamba/osx-64/latest | tar -xj bin/micromamba && export HOME="$PWD/home" XDG_CACHE_HOME="$PWD/home/cache" CONDA_PKGS_DIRS="$PWD/root/pkgs" PIP_NO_CACHE_DIR=1 && bin/micromamba create -y --no-rc -r "$PWD/root" -p "$PWD/env" -c conda-forge python=3.13 cryptography pip && env/bin/pip install ps5-remoteplay-mcp) && ~/ps5-mcp/env/bin/ps5-remoteplay-mcp check
+```
+
+This downloads the installer micromamba, takes Python and `cryptography` from conda-forge and the server from PyPI, and keeps them in the new folder `~/ps5-mcp`, about 400 MB. Your other Python and conda environments are not touched. At the end you should see `components: ok`.
+
+If it stops with `File exists`, you already have this folder, and nothing was changed. If an interrupted installation left it and it holds nothing of yours, delete it and run the line again.
+
+**Add it to your client.** Claude Code:
+
+```sh
+claude mcp add --transport stdio --scope user ps5 -- ~/ps5-mcp/env/bin/ps5-remoteplay-mcp
+```
+
+In Codex and other clients, set `command` to the full path, `/Users/<you>/ps5-mcp/env/bin/ps5-remoteplay-mcp`, and leave `args` empty. Then go on with [step 3](../README.md#quick-start).
+
+**Use this path instead of `uvx`.** Wherever this documentation or a message of the program says `uvx ps5-remoteplay-mcp`, type the path. For example, to permit a session:
+
+```sh
+~/ps5-mcp/env/bin/ps5-remoteplay-mcp resume
+```
+
+**Update.** Stop the daemon, update, then restart every client that uses it:
+
+```sh
+~/ps5-mcp/env/bin/ps5-remoteplay-mcp stop
+(cd ~/ps5-mcp && export HOME="$PWD/home" XDG_CACHE_HOME="$PWD/home/cache" CONDA_PKGS_DIRS="$PWD/root/pkgs" PIP_NO_CACHE_DIR=1 && bin/micromamba update -y --no-rc -r "$PWD/root" -p "$PWD/env" -c conda-forge --all && env/bin/pip install -U ps5-remoteplay-mcp)
+```
+
+**Remove.** Remove the server from your client and close the client. This line stops the daemon and deletes the whole folder `~/ps5-mcp`, including anything you put there later:
+
+```sh
+~/ps5-mcp/env/bin/ps5-remoteplay-mcp stop; rm -rf ~/ps5-mcp
+```
+
+Your link to the console stays in `~/.config/ps5-remoteplay-mcp`. An installation through `uvx` uses the same folder, so delete it only if you no longer use the server at all: it holds your credentials.
+
+Tested on macOS 15 with a simulated console, version 0.3.0. Not tested: a real PS5, the picture and sign-in windows, and a real Claude Code or Codex on such a Mac.
+
 ## Commands
 
 `uvx ps5-remoteplay-mcp <command>`:
@@ -216,6 +261,9 @@ Commands typed in a terminal do not see variables stored in the MCP client. Set 
 - **Very long input ends the session.** A session can carry 65,536 stick updates in total, not per movement: about 9 minutes of constant movement with a gamepad on the computer. Button and trigger events have the same limit of their own. After that the connection drops and the daemon reconnects. The interrupted input is not repeated.
 - **Speed of a press.** In one menu, all 100 presses changed the picture, and none of 20 checks without a press did. From the command to a finished picture: median 848 ms, p95 907 ms, including a deliberate 400 ms wait for the animation. Without the model and MCP. A release candidate of 0.3.0 (dc4b19a), one console on a cable, the computer on Wi-Fi, December 30, 2026. We discarded two earlier runs on the home screen: the picture there changed without a press. These numbers say nothing about speed in games.
 - **Not tested on a real PS5:** partly pressed L2 and R2, a gamepad connected by Bluetooth, losing Wi-Fi.
+- **Linux:** there is no sign-in window. `setup` continues in your browser, and you paste the address back.
+- **Windows on ARM:** use Python for x64: add `--python cpython-3.14-windows-x86_64-none` after `uvx`. With Python for ARM, `check` reports an error, and the picture and sign-in windows do not open.
+- **Alpine Linux** and other systems with musl: not tested. SDL2, which the picture window needs, has no ready build for them.
 - **One Remote Play session per console.** While someone else is connected, the daemon waits.
 - Some apps hide their picture from Remote Play. The agent then gets a black screen with a warning.
 - The console may ignore a press during a screen transition.
